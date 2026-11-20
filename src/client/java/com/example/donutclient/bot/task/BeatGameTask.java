@@ -55,7 +55,10 @@ public final class BeatGameTask extends Task {
                 () -> new CraftTask(bot).want(Ing.STONE_PICK, 1).want(Ing.STONE_SWORD, 1).want(Ing.STONE_AXE, 1));
         stage("spare pickaxe", () -> inv.count(ItemTags.PICKAXES) >= 2
                         || !new CraftTask(bot).want(Ing.STONE_PICK, inv.count(Items.STONE_PICKAXE) + 1).feasible(),
-                () -> new CraftTask(bot).want(Ing.STONE_PICK, inv.count(Items.STONE_PICKAXE) + 1));
+                () -> {
+                    CraftTask three = new CraftTask(bot).want(Ing.STONE_PICK, inv.count(Items.STONE_PICKAXE) + 3);
+                    return three.feasible() ? three : new CraftTask(bot).want(Ing.STONE_PICK, inv.count(Items.STONE_PICKAXE) + 1);
+                });
         stage("food", () -> !inOverworld() || foodCount() >= 6,
                 () -> new HuntTask(bot, "animals", BeatGameTask::isLivestock, BeatGameTask::isMeat, () -> foodCount() >= 20));
         stage("iron ore", () -> !inOverworld() || gear.ironOwned() >= gear.ironNeeded(),

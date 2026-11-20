@@ -35,12 +35,18 @@ public final class Bot {
     public long tick;
     /** Tasks that are legitimately waiting (smelting, sheltering) bump this so the stall detector stays quiet. */
     public long heartbeat;
+    /** If set by a task, the bot ends the tick facing this point (e.g. to keep a shield toward a threat). */
+    public net.minecraft.world.phys.Vec3 lookOverride;
+    /** If set by a task, the bot ends the tick looking at this pitch (e.g. at the ground, so as not to stare at endermen). */
+    public Float forcePitch;
     private boolean active;
     private Task root;
     private String status = "idle";
     private String lastLogged = "";
     private int respawnCooldown;
     private int graceTicks;
+    private float lastHp = 20;
+    private boolean reflexBusy;
     private net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> lastDim;
     private boolean savedPauseOnLostFocus = true;
     public int deaths;
@@ -106,6 +112,7 @@ public final class Bot {
         nav.reset();
         act.stopBreaking();
         reflex.release();
+        reflex.urgent = null;
         input.clear();
         if (mc.player != null && mc.player.input == input) mc.player.input = new KeyboardInput(mc.options);
         status = "idle";
@@ -181,8 +188,16 @@ public final class Bot {
         act.breakingRequested = false;
 
         if (tick % 20 == 0) inv.dropJunk();
+        float hpNow = p.getHealth();
+        if (hpNow < lastHp - 0.5f) {
+            var src = p.getLastDamageSource();
+            dbg(String.format("hurt %.0f -> %.0f at %s doing [%s] reflexBusy=%b by %s", lastHp, hpNow, p.blockPosition().toShortString(),
+                    status, reflexBusy, src == null ? "?" : src.type().msgId()));
+        }
+        lastHp = hpNow;
         try {
-            if (!reflex.tick() && root != null) {
+            reflexBusy = reflex.tick();
+            if (!reflexBusy && root != null) {
                 if (root.tick()) {
                     say("Done: the game is beaten!");
                     stop();
@@ -195,5 +210,16 @@ public final class Bot {
             if (root != null) root.onInterrupted();
         }
         if (!act.breakingRequested) act.stopBreaking();
+        if (lookOverride != null && mc.player != null) {
+            act.lookAt(lookOverride);
+            lookOverride = null;
+        }
+        // In the End the bot keeps its eyes on the ground whatever it is doing: endermen only turn
+        // hostile when looked at, and none of its actions depend on where it looks.
+        if (mc.player != null && mc.level != null && mc.level.dimension() == net.minecraft.world.level.Level.END) forcePitch = 80f;
+        if (forcePitch != null && mc.player != null) {
+            mc.player.setXRot(forcePitch);
+            forcePitch = null;
+        }
     }
 }

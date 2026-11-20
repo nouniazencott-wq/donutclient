@@ -105,6 +105,15 @@ public class BotGameTest implements FabricClientGameTest {
                             p.getFoodData().getFoodLevel(), p.isUsingItem(), p.isBlocking(), Bot.I.status(), items);
                     return Bot.I.isActive();
                 });
+                String end = sp.getServer().computeOnServer(server -> {
+                    var lvl = server.getLevel(net.minecraft.world.level.Level.END);
+                    if (lvl == null || lvl.getDragonFight() == null || lvl.players().isEmpty()) return "";
+                    float hp = -1;
+                    for (var d : lvl.getDragons()) hp = d.getHealth();
+                    return "END crystals=" + lvl.getEntities(net.minecraft.world.level.entity.EntityTypeTest.forClass(net.minecraft.world.entity.boss.enderdragon.EndCrystal.class), e -> true).size() + " dragonHp=" + (int) hp
+                            + " killed=" + lvl.getDragonFight().hasPreviouslyKilledDragon();
+                });
+                if (!end.isEmpty()) LOG.info("t={} {}", at, end);
                 if (shots) {
                     TestFlags.renderWorld = true;
                     context.waitTicks(2);

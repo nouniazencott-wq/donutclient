@@ -16,6 +16,8 @@ public final class Memory {
     public boolean portalFilled;
     public int framesMissing = -1;
     public boolean dragonDead;
+    /** End towers (packed x,z of the centre) whose crystal is already gone. */
+    public final java.util.Set<Long> endTowersDone = new java.util.HashSet<>();
     /** Where the bot last died and dropped its things (null once dealt with). */
     public BlockPos deathPos;
     public net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> deathDim;

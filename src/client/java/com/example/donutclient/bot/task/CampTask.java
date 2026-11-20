@@ -172,7 +172,7 @@ public final class CampTask extends Task {
                 idleTicks++;
                 Vec3 eye = p.getEyePosition();
                 LivingEntity target = null, lure = null;
-                double best = 3.0 * 3.0, bestLure = 48 * 48;
+                double best = (mode == Mode.BOX ? 5.3 * 5.3 : 3.0 * 3.0), bestLure = 48 * 48; // hits land up to ~6 blocks away, walls or not
                 int nearby = 0;
                 for (Entity e : bot.level().entitiesForRendering()) {
                     if (!(e instanceof LivingEntity le) || !le.isAlive()) continue;

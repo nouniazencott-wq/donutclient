@@ -51,6 +51,7 @@ public final class Pathfinder {
     public int coverRadius;
     /** Extra cost for every step through open air (makes the bot tunnel instead; used in the Nether). */
     public double openCost;
+    public boolean deepCover;
 
     private final Long2ObjectOpenHashMap<Node> nodes = new Long2ObjectOpenHashMap<>();
     private final PriorityQueue<Node> open = new PriorityQueue<>();
@@ -240,7 +241,13 @@ public final class Pathfinder {
         if (y < minY + 1 || y > maxY - 2) return;
         if (lavaNear(x, y, z)) return;
         cost += lavaPenalty(x, y, z);
-        if (openCost > 0 && (fl(x, y, z) & PASS) != 0 && (fl(x, y + 1, z) & PASS) != 0) cost += openCost;
+        if (openCost > 0) {
+            if ((fl(x, y, z) & PASS) != 0 && (fl(x, y + 1, z) & PASS) != 0) cost += openCost;
+            // In the End a thin roof is no protection: prefer at least three solid blocks overhead.
+            else if (deepCover && ((fl(x, y + 2, z) & PASS) != 0 || (fl(x, y + 3, z) & PASS) != 0 || (fl(x, y + 4, z) & PASS) != 0)) {
+                cost += openCost * 0.7;
+            }
+        }
         if (coverCenter != null) {
             int dx = x - coverCenter.getX(), dy = y - coverCenter.getY(), dz = z - coverCenter.getZ();
             if (dx * dx + dy * dy + dz * dz <= coverRadius * coverRadius

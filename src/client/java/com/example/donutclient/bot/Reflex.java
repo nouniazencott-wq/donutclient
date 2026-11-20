@@ -23,6 +23,16 @@ public final class Reflex {
     public boolean combatEnabled = true;
     /** Set by a task while the bot is walled in: nothing can reach it, so eating is safe. */
     public boolean sheltered;
+    /** Set by a task that is resting: eat up to full so health regenerates. */
+    public boolean topUp;
+    /** Set every tick by a task that wants the shield kept up (the reflex lowers it otherwise). */
+    public boolean holdShield;
+    /** Set every tick by a task when stopping to eat would be fatal. */
+    public boolean noEat;
+    /** A task's own life-saving move; it gets to act before fighting or eating. Returns true if it acted. */
+    public java.util.function.BooleanSupplier urgent;
+    /** What the reflex layer did last tick (for the log). */
+    public String last = "";
     /** Hostiles inside this range (with line of sight) are fought before anything else. */
     public double guardRange = 4.5;
     private int engagedId = -1, engagedTicks, ignoredId = -1, ignoreTicks;
@@ -170,10 +180,13 @@ public final class Reflex {
                 && bot.level().dimension() != net.minecraft.world.level.Level.NETHER && bot.inv.count(Items.WATER_BUCKET) > 0) {
             release();
             bot.act.stopBreaking();
-            p.setXRot(90f);
+            // Aim where the fall is actually heading (a shove from the dragon sends the bot sideways too).
+            net.minecraft.world.phys.Vec3 vel = p.getDeltaMovement();
+            net.minecraft.world.phys.Vec3 aim = vel.lengthSqr() > 0.09 && vel.y < -0.1 ? vel.normalize() : new net.minecraft.world.phys.Vec3(0, -1, 0);
             if (bot.inv.hold(Items.WATER_BUCKET)) {
                 net.minecraft.world.phys.Vec3 eye = p.getEyePosition();
-                var hit = bot.level().clip(new net.minecraft.world.level.ClipContext(eye, eye.add(0, -4.4, 0),
+                bot.act.lookAt(eye.add(aim.scale(4)));
+                var hit = bot.level().clip(new net.minecraft.world.level.ClipContext(eye, eye.add(aim.scale(4.4)),
                         net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.ANY, p));
                 if (hit.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK) {
                     mc.gameMode.useItem(p, net.minecraft.world.InteractionHand.MAIN_HAND);
@@ -185,14 +198,22 @@ public final class Reflex {
         }
         // ...and take the water back afterwards.
         if (waterLanding != null) {
-            if (++waterLandingTicks > 100 || bot.inv.count(Items.BUCKET) == 0) waterLanding = null;
+            // Only abandon the water if breath is actually on the bot; it is the only water in the End.
+            boolean breath = false;
+            for (Entity e : bot.level().entitiesForRendering()) {
+                if (e instanceof net.minecraft.world.entity.AreaEffectCloud c) {
+                    double dx = p.getX() - c.getX(), dz = p.getZ() - c.getZ(), r = c.getRadius() + 0.7, dy = p.getY() - c.getY();
+                    if (dx * dx + dz * dz < r * r && dy > -2.0 && dy < 0.8) breath = true;
+                }
+            }
+            if (++waterLandingTicks > 80 || bot.inv.count(Items.BUCKET) == 0 || breath) waterLanding = null;
             else if (p.onGround() || p.isInWater()) {
                 net.minecraft.core.BlockPos src = null;
-                for (net.minecraft.core.BlockPos q : net.minecraft.core.BlockPos.betweenClosed(bot.feet().offset(-2, -2, -2), bot.feet().offset(2, 1, 2))) {
+                for (net.minecraft.core.BlockPos q : net.minecraft.core.BlockPos.betweenClosed(bot.feet().offset(-3, -2, -3), bot.feet().offset(3, 2, 3))) {
                     var fs = bot.level().getFluidState(q);
                     if (fs.isSource() && fs.is(net.minecraft.tags.FluidTags.WATER)) { src = q.immutable(); break; }
                 }
-                if (src == null) { if (waterLandingTicks > 20) waterLanding = null; }
+                if (src == null) { if (waterLandingTicks > 30) waterLanding = null; }
                 else if (bot.inv.hold(Items.BUCKET)) {
                     bot.act.lookAt(net.minecraft.world.phys.Vec3.atCenterOf(src));
                     bot.act.useItem();
@@ -223,6 +244,8 @@ public final class Reflex {
             }
             return true;
         }
+
+        if (urgent != null && urgent.getAsBoolean()) { last = "urgent"; return true; }
 
         // Creepers about to blow: hide behind the shield, or run if there is none.
         for (Entity e : bot.level().entitiesForRendering()) {
@@ -266,7 +289,9 @@ public final class Reflex {
             return true;
         }
         engagedId = -1;
-        if (useHeld && eatTicks == 0) release();
+        if (holdShield && eatTicks == 0) raiseShield();
+        else if (useHeld && eatTicks == 0) release();
+        holdShield = false;
 
         // Running out of breath: surface.
         if (p.isUnderWater() && p.getAirSupply() < 140) {
@@ -278,14 +303,16 @@ public final class Reflex {
 
         // Eating.
         int food = p.getFoodData().getFoodLevel();
-        boolean hungry = food <= 12 || (p.getHealth() <= 12 && food < 20);
+        boolean hungry = food <= 12 || (p.getHealth() <= 12 && food < 20) || (topUp && food < 18 && p.getHealth() < 20);
         if (eatTicks > 0) {
             eatTicks++;
             boolean finished = !p.isUsingItem() && eatTicks > 8;
             if (finished || eatTicks > 60 || threat != null) { release(); return false; }
             return true;
         }
-        if (hungry && threat == null && (sheltered || nearestHostile(6.0) == null) && bot.inv.menuIsInventory() && !p.isInWater()) {
+        boolean mayEat = !noEat;
+        noEat = false;
+        if (mayEat && hungry && threat == null && (sheltered || nearestHostile(6.0) == null) && bot.inv.menuIsInventory() && !p.isInWater()) {
             int slot = bot.inv.find(Reflex::isGoodFood);
             if (slot >= 0 && bot.inv.hold(slot)) {
                 bot.act.stopBreaking();

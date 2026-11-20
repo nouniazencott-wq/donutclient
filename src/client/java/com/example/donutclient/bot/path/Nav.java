@@ -89,6 +89,7 @@ public final class Nav {
             var dim = bot.level().dimension();
             search.openCost = dim == net.minecraft.world.level.Level.NETHER ? 16
                     : dim == net.minecraft.world.level.Level.END ? endOpenCost : 0;
+            search.deepCover = dim == net.minecraft.world.level.Level.END;
         }
         if (bot.player().isInWater()) bot.input.jump = true; // tread water while thinking
         if (!search.step(12_000_000L)) return Status.RUNNING;
