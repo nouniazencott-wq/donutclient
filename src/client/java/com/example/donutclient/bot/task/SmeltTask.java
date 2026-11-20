@@ -90,7 +90,7 @@ public final class SmeltTask extends Task {
                     for (Direction d : Direction.Plane.HORIZONTAL) {
                         BlockPos c = bot.feet().above().relative(d);
                         if (bot.level().getBlockState(c).getDestroySpeed(bot.level(), c) >= 0
-                                && bot.level().getBlockState(c).getFluidState().isEmpty()) {
+                                && bot.level().getBlockState(c).getFluidState().isEmpty() && !bot.act.lavaBehind(c)) {
                             bot.act.breakBlock(c);
                             return false;
                         }

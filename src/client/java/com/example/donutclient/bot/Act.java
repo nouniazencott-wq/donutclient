@@ -66,6 +66,25 @@ public final class Act {
         return false;
     }
 
+    /**
+     * True if breaking this block could let lava in: lava touching it from above or the side,
+     * or sitting on top of sand/gravel that would fall once the block is gone.
+     */
+    public boolean lavaBehind(BlockPos pos) {
+        var level = mc.level;
+        for (Direction d : new Direction[]{Direction.UP, Direction.NORTH, Direction.SOUTH, Direction.EAST, Direction.WEST}) {
+            if (level.getFluidState(pos.relative(d)).is(net.minecraft.tags.FluidTags.LAVA)) return true;
+        }
+        BlockPos.MutableBlockPos m = pos.mutable();
+        for (int i = 0; i < 12; i++) {
+            m.move(0, 1, 0);
+            BlockState s = level.getBlockState(m);
+            if (s.getFluidState().is(net.minecraft.tags.FluidTags.LAVA)) return true;
+            if (!(s.getBlock() instanceof net.minecraft.world.level.block.Fallable)) break;
+        }
+        return false;
+    }
+
     public void stopBreaking() {
         if (breaking) {
             breaking = false;

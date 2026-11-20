@@ -80,6 +80,56 @@ public final class CampTask extends Task {
 
     private BlockState bs(BlockPos p) { return bot.level().getBlockState(p); }
 
+    /** Something already angry at the bot is close by: not the moment to step outside. */
+    private boolean angryNear() {
+        for (Entity e : bot.level().entitiesForRendering()) {
+            double range = e instanceof net.minecraft.world.entity.monster.Ghast ? 56 : 24;
+            if (com.example.donutclient.bot.Reflex.isHostile(e) && e.distanceToSqr(bot.player()) < range * range) return true;
+        }
+        return false;
+    }
+
+    @Override
+    public boolean interruptible() { return !(state == S.FIGHT && idleTicks < 100); }
+
+    private boolean lootNear() {
+        for (Entity e : bot.level().entitiesForRendering()) {
+            if (e instanceof ItemEntity ie && loot.test(ie.getItem()) && ie.distanceToSqr(bot.player()) < 14 * 14) return true;
+        }
+        return false;
+    }
+
+    private LivingEntity nearestPrey(double range) {
+        LivingEntity best = null;
+        double bestD = range * range;
+        for (Entity e : bot.level().entitiesForRendering()) {
+            if (e instanceof LivingEntity le && le.isAlive() && prey.test(e)) {
+                double d = le.distanceToSqr(bot.player());
+                if (d < bestD) { bestD = d; best = le; }
+            }
+        }
+        return best;
+    }
+
+    /** A spot in solid ground directly below where the mob is standing (or hovering), or null. */
+    private BlockPos hideUnder(LivingEntity mob) {
+        if (mob == null) return null;
+        var level = bot.level();
+        BlockPos p = mob.blockPosition();
+        for (int d = 0; d <= 7; d++) {
+            BlockPos floor = p.below(d);
+            if (!level.getBlockState(floor).isCollisionShapeFullBlock(level, floor)) continue;
+            BlockPos feet = floor.below(2);
+            for (BlockPos c : BlockPos.betweenClosed(feet.offset(-1, -1, -1), feet.offset(1, 1, 1))) {
+                var st = level.getBlockState(c);
+                if (!st.getFluidState().isEmpty() || !st.isCollisionShapeFullBlock(level, c)
+                        || st.getDestroySpeed(level, c) < 0 || st.hasBlockEntity()) return null;
+            }
+            return feet.immutable();
+        }
+        return null;
+    }
+
     /** Blocks that make up the fortification around the given feet position. */
     private List<BlockPos> structure(BlockPos f) {
         List<BlockPos> cells = new ArrayList<>();
@@ -117,6 +167,8 @@ public final class CampTask extends Task {
         LocalPlayer p = bot.player();
         stateTicks++;
         bot.reflex.sheltered = false;
+        // Outside the shelter, eyes on the ground: looking at an enderman is what makes it attack.
+        if (state != S.FIGHT) bot.forcePitch = 80f;
         if (state != S.GOTO) bot.nav.coverCenter = null;
         switch (state) {
             case GOTO -> {
@@ -142,7 +194,7 @@ public final class CampTask extends Task {
                     for (BlockPos c : new BlockPos[]{spot.above(), spot.north().above(), spot.south().above(), spot.west().above()}) {
                         BlockState s = bs(c);
                         if (!s.isAir() && !s.canBeReplaced() && s.getFluidState().isEmpty()
-                                && s.getDestroySpeed(bot.level(), c) >= 0 && c.equals(spot.above())) {
+                                && s.getDestroySpeed(bot.level(), c) >= 0 && c.equals(spot.above()) && !bot.act.lavaBehind(c)) {
                             bot.act.breakBlock(c);
                             return false;
                         }
@@ -172,7 +224,7 @@ public final class CampTask extends Task {
                 idleTicks++;
                 Vec3 eye = p.getEyePosition();
                 LivingEntity target = null, lure = null;
-                double best = (mode == Mode.BOX ? 5.3 * 5.3 : 3.0 * 3.0), bestLure = 48 * 48; // hits land up to ~6 blocks away, walls or not
+                double best = (mode == Mode.BOX ? 5.6 * 5.6 : 3.0 * 3.0), bestLure = 48 * 48; // hits land up to ~6 blocks away, walls or not
                 int nearby = 0;
                 for (Entity e : bot.level().entitiesForRendering()) {
                     if (!(e instanceof LivingEntity le) || !le.isAlive()) continue;
@@ -185,6 +237,16 @@ public final class CampTask extends Task {
                             && p.hasLineOfSight(e)) {
                         bestLure = d;
                         lure = le;
+                    }
+                }
+                if (target == null && mode == Mode.BOX && idleTicks % 80 == 79 && !lootNear()) {
+                    // Nothing in reach: burrow over to right underneath the nearest one instead of waiting for it.
+                    BlockPos under = hideUnder(nearestPrey(40));
+                    if (under != null && under.distSqr(spot) > 6) {
+                        spot = under;
+                        bot.reflex.sheltered = false;
+                        go(S.GOTO);
+                        return false;
                     }
                 }
                 if (target != null) {
@@ -202,8 +264,13 @@ public final class CampTask extends Task {
                 }
                 if (lootAround) {
                     dropWait++;
-                    if ((target == null && nearby == 0 && dropWait > 20) || dropWait > 20 * 45) { dropWait = 0; go(S.COLLECT); }
+                    boolean angry = angryNear();
+                    if ((target == null && !angry && dropWait > 20) || (!angry && dropWait > 20 * 45) || dropWait > 20 * 240) {
+                        dropWait = 0;
+                        go(S.COLLECT);
+                    }
                 } else dropWait = 0;
+                // (Moving on happens by tunnel, so whatever is prowling outside does not matter.)
                 if (idleTicks > patience) { bot.reflex.sheltered = false; exhausted = true; return true; }
             }
             case COLLECT -> {

@@ -193,7 +193,15 @@ public final class Pathfinder {
             if ((fl(x + DX[d], y, z + DZ[d]) & (LAVA | WATER)) != 0) return INF;
         }
         double c = breakTicks(x, y, z) + 6;
-        if ((up & FALLING) != 0) c += 2 * breakTicks(x, y + 1, z) + 12;
+        if ((up & FALLING) != 0) {
+            // Sand/gravel will drop into the gap; make sure it is not the only thing holding lava back.
+            for (int i = 2; i <= 12; i++) {
+                int f2 = fl(x, y + i, z);
+                if ((f2 & (LAVA | WATER)) != 0) return INF;
+                if ((f2 & FALLING) == 0) break;
+            }
+            c += 2 * breakTicks(x, y + 1, z) + 12;
+        }
         return c;
     }
 

@@ -85,30 +85,69 @@ public final class BeatGameTask extends Task {
             return new CraftTask(bot).want(g, have + 1);
         });
         stage("equip", () -> !EquipTask.needed(bot), () -> new EquipTask(bot));
-        stage("spare pickaxes for the nether", () -> !inOverworld() || !needNether() || inv.count(ItemTags.PICKAXES) >= 5
+        stage("wood for the nether", () -> !inOverworld() || !needNether() || woodUnits() >= 72, () -> wood(12));
+        stage("spare pickaxes for the nether", () -> !inOverworld() || !needNether() || inv.count(ItemTags.PICKAXES) >= 9
                         || !new CraftTask(bot).want(Ing.STONE_PICK, inv.count(Items.STONE_PICKAXE) + 1).feasible(),
-                () -> new CraftTask(bot).want(Ing.STONE_PICK, inv.count(Items.STONE_PICKAXE) + Math.max(1, 5 - inv.count(ItemTags.PICKAXES))));
+                () -> new CraftTask(bot).want(Ing.STONE_PICK, inv.count(Items.STONE_PICKAXE) + Math.max(1, 9 - inv.count(ItemTags.PICKAXES))));
         stage("building blocks", () -> inv.countThrowaway() >= 64 || !inOverworld() || !needNether(),
                 () -> stone(inv.count(Ing.COBBLE.pred) + 96));
         stage("water bucket", () -> inv.has(Items.WATER_BUCKET) || !inOverworld() || !needNether(),
                 () -> new FetchFluidTask(bot, false));
         stage("enter the nether", () -> !inOverworld() || !needNether(), () -> new PortalTask(bot));
+        stage("nether wood", () -> !inNether() || woodUnits() >= 6 || inv.count(ItemTags.PICKAXES) >= 2
+                        || bot.scan.find(st -> st.is(BlockTags.LOGS), 4, 1).isEmpty(),
+                () -> {
+                    int target = inv.count(ItemTags.LOGS) + 6;
+                    return new MineTask(bot, "stems", st -> st.is(BlockTags.LOGS), st -> st.is(ItemTags.LOGS),
+                            () -> inv.count(ItemTags.LOGS) >= target, false);
+                });
         stage("blaze rods", () -> !inNether() || powderPossible() >= EYES_NEEDED,
                 () -> new NetherGatherTask(bot, NetherGatherTask.Kind.BLAZE_RODS, 7));
         stage("ender pearls", () -> !inNether() || inv.count(Items.ENDER_PEARL) + inv.count(Items.ENDER_EYE) >= EYES_NEEDED,
-                () -> new NetherGatherTask(bot, NetherGatherTask.Kind.PEARLS, 14 - inv.count(Items.ENDER_EYE)));
+                () -> new NetherGatherTask(bot, NetherGatherTask.Kind.PEARLS, 13 - inv.count(Items.ENDER_EYE)));
         stage("leave the nether", () -> !inNether(), () -> new NetherReturnTask(bot));
         stage("craft eyes of ender", () -> !inOverworld() || bot.memory.portalFilled
                         || !new CraftTask(bot).want(Ing.EYE, inv.count(Items.ENDER_EYE) + 1).feasible(),
                 () -> new CraftTask(bot).want(Ing.EYE, inv.count(Items.ENDER_EYE)
                         + Math.min(inv.count(Items.ENDER_PEARL), inv.count(Items.BLAZE_POWDER) + 2 * inv.count(Items.BLAZE_ROD))));
-        stage("blocks for the End", () -> !inOverworld() || inv.countThrowaway() >= 160,
-                () -> stone(inv.count(Ing.COBBLE.pred) + 128));
+        // --- kit for the End: the fight there leans on water buckets (to land in), shields and a lot of digging ---
+        stage("iron for the End", () -> !preEnd() || gear.ironOwned() >= endIronNeeded(),
+                () -> ore("iron ore", s -> s.is(Blocks.IRON_ORE) || s.is(Blocks.DEEPSLATE_IRON_ORE),
+                        s -> s.is(Items.RAW_IRON), () -> gear.ironOwned() >= endIronNeeded()));
+        stage("wood for the End", () -> !preEnd() || woodUnits() >= 48, () -> wood(10));
+        stage("buckets and shields for the End", () -> !preEnd() || nextEndGear() == null,
+                () -> { Ing g = nextEndGear(); return new CraftTask(bot).want(g, inv.count(g.pred) + 1); });
+        stage("water for the End", () -> !preEnd() || inv.count(Items.WATER_BUCKET) >= Math.min(3, gear.buckets()),
+                () -> new FetchFluidTask(bot, false));
+        stage("pickaxes for the End", () -> !preEnd() || inv.count(ItemTags.PICKAXES) >= 7
+                        || !new CraftTask(bot).want(Ing.STONE_PICK, inv.count(Items.STONE_PICKAXE) + 1).feasible(),
+                () -> new CraftTask(bot).want(Ing.STONE_PICK, inv.count(Items.STONE_PICKAXE) + 1));
+        stage("food for the End", () -> !preEnd() || foodCount() >= 16,
+                () -> new HuntTask(bot, "animals", BeatGameTask::isLivestock, BeatGameTask::isMeat, () -> foodCount() >= 32));
+        stage("blocks for the End", () -> !preEnd() || inv.countThrowaway() >= 200,
+                () -> stone(inv.count(Ing.COBBLE.pred) + 160));
         stage("stronghold", () -> !inOverworld() || bot.memory.dragonDead, () -> new StrongholdTask(bot));
         stage("ender dragon", () -> bot.level().dimension() != Level.END, () -> new EndTask(bot));
     }
 
     // ---- helpers ------------------------------------------------------------------
+
+    /** Back from the Nether with the eyes in hand, getting ready for the stronghold. */
+    private boolean preEnd() { return inOverworld() && !needNether() && !bot.memory.dragonDead; }
+
+    private int shields() {
+        return bot.inv.count(Items.SHIELD);
+    }
+
+    private int endIronNeeded() {
+        return 3 * Math.max(0, 4 - bot.gear.buckets()) + Math.max(0, 3 - shields());
+    }
+
+    private Ing nextEndGear() {
+        Ing g = bot.gear.buckets() < 4 ? Ing.BUCKET : shields() < 3 ? Ing.SHIELD : null;
+        if (g == null) return null;
+        return new CraftTask(bot).want(g, bot.inv.count(g.pred) + 1).feasible() ? g : null;
+    }
 
     private boolean inOverworld() { return bot.level().dimension() == Level.OVERWORLD; }
 
@@ -260,6 +299,7 @@ public final class BeatGameTask extends Task {
 
     @Override
     public boolean tick() {
+        if (bot.memory.dragonDead && bot.level().dimension() != Level.END) return true; // nothing left to do
         if (unstick != null) {
             bot.setStatus("shaking myself loose");
             if (++unstickTicks > 600 || bot.nav.goTo(unstick) != Nav.Status.RUNNING) unstick = null;

@@ -103,7 +103,7 @@ public final class PathExecutor {
             if ((f & (PASS | WATER)) != 0) continue;
             if ((f & DANGER) != 0) return fail("danger in path");
             if ((f & BREAK) == 0) return fail("unbreakable in path");
-            if (liquidNextTo(c)) return fail("liquid next to block");
+            if (liquidNextTo(c) || bot.act.lavaBehind(c)) return fail("liquid next to block");
             if (!bot.act.inReach(c)) break; // walk closer first
             // Digging straight down: stand in the middle of the block first.
             if (vertical && dy < 0 && !centered(a, 0.2)) { walkTo(a, false); return Result.RUNNING; }
@@ -150,7 +150,7 @@ public final class PathExecutor {
         }
 
         // ---- move ----
-        if (lavaAround(b, 1, 0)) return fail("lava moved into the path");
+        if (lavaBeside(b)) return fail("lava moved into the path");
         boolean exposed = lavaAround(b, 1, 5) || lavaAround(a, 1, 5);
         boolean diagonal = dx != 0 && dz != 0;
         boolean sprint = dy == 0 && !inWater && p.getFoodData().getFoodLevel() > 6;
@@ -209,6 +209,18 @@ public final class PathExecutor {
             }
         }
         return false;
+    }
+
+    /** Same rule the planner uses: lava directly beside the feet or head, over the head, or underfoot. */
+    private boolean lavaBeside(BlockPos pos) {
+        for (Direction d : Direction.Plane.HORIZONTAL) {
+            if (isLava(pos.relative(d)) || isLava(pos.above().relative(d))) return true;
+        }
+        return isLava(pos.above(2)) || isLava(pos.below());
+    }
+
+    private boolean isLava(BlockPos p) {
+        return bot.level().getBlockState(p).getFluidState().is(net.minecraft.tags.FluidTags.LAVA);
     }
 
     private boolean liquidNextTo(BlockPos c) {

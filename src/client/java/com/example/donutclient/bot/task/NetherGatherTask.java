@@ -57,8 +57,11 @@ public final class NetherGatherTask extends Task {
     }
 
     @Override
+    public boolean interruptible() { return camp == null || camp.interruptible(); }
+
+    @Override
     public boolean tick() {
-        if (have() >= want) { bot.nav.reset(); return true; }
+        if (have() >= want && (camp == null || camp.interruptible())) { bot.nav.reset(); return true; }
         ticks++;
         String what = kind == Kind.BLAZE_RODS ? "nether fortress" : "warped forest";
         switch (state) {
@@ -120,7 +123,7 @@ public final class NetherGatherTask extends Task {
                     goal = null;
                     if (kind == Kind.PEARLS) {
                         double ang = camps * 2.1;
-                        place = place.offset((int) (Math.cos(ang) * 40), 0, (int) (Math.sin(ang) * 40));
+                        place = bot.feet().offset((int) (Math.cos(ang) * 30), 0, (int) (Math.sin(ang) * 30));
                         state = S.TRAVEL;
                     } else state = S.SEARCH;
                 }
@@ -142,21 +145,38 @@ public final class NetherGatherTask extends Task {
             camp = new CampTask(bot, CampTask.Mode.BOX, "blazes", spawner ? home.below(2) : bot.feet(),
                     e -> e instanceof Blaze, s -> s.is(Items.BLAZE_ROD), () -> have() >= want);
         } else {
-            camp = new CampTask(bot, CampTask.Mode.ROOF, "endermen", campSpot(),
+            BlockPos spot = campSpot();
+            if (spot == null) {
+                // No forest floor in sight from down here yet: move on a little and look again.
+                camps++;
+                double ang = camps * 2.1;
+                place = bot.feet().offset((int) (Math.cos(ang) * 30), 0, (int) (Math.sin(ang) * 30));
+                state = S.TRAVEL;
+                return;
+            }
+            bot.say("Digging in under the forest floor at " + spot.toShortString());
+            // Dug in under the forest floor, like under the blaze spawner: endermen that wander overhead are
+            // hit through the floor (which also brings them over to stand on it), nothing can reach the
+            // bot, and passing ghasts never see it.
+            camp = new CampTask(bot, CampTask.Mode.BOX, "endermen", spot,
                     e -> e instanceof EnderMan, s -> s.is(Items.ENDER_PEARL), () -> have() >= want);
-            camp.patience = 20 * 90;
+            camp.patience = 20 * 240;
         }
         state = S.HUNT;
         bot.nav.reset();
     }
 
-    /** Open, level ground near the bot for an enderman shelter. */
+    /** Open, level warped-forest floor for an enderman shelter: the nearest one in the loaded chunks. */
     private BlockPos campSpot() {
-        BlockPos f = bot.feet();
         var level = bot.level();
-        BlockPos best = f;
+        java.util.List<BlockPos> floor = bot.scan.find(st -> st.is(Blocks.WARPED_NYLIUM), 6, 4000);
+        BlockPos f = bot.feet();
+        BlockPos best = null;
         double bestD = Double.MAX_VALUE;
-        for (BlockPos q : BlockPos.betweenClosed(f.offset(-10, -3, -10), f.offset(10, 3, 10))) {
+        for (BlockPos n : floor) {
+            BlockPos q = n.above();
+            double d = q.distSqr(f) + (campsTried.contains(q) ? 1e9 : 0);
+            if (d >= bestD) continue;
             boolean ok = true;
             for (int dx = -2; dx <= 2 && ok; dx++) {
                 for (int dz = -2; dz <= 2 && ok; dz++) {
@@ -168,10 +188,17 @@ public final class NetherGatherTask extends Task {
                     }
                 }
             }
-            if (!ok) continue;
-            double d = q.distSqr(f);
-            if (d < bestD) { bestD = d; best = q.immutable(); }
+            // The hide goes under the floor: two blocks of body below the floor block, rock all round.
+            for (BlockPos c : BlockPos.betweenClosed(n.offset(-1, -4, -1), n.offset(1, -1, 1))) {
+                var st = level.getBlockState(c);
+                if (!st.getFluidState().isEmpty() || !st.isCollisionShapeFullBlock(level, c)) { ok = false; break; }
+            }
+            if (ok) { bestD = d; best = q; }
         }
-        return best;
+        if (best == null) return null;
+        campsTried.add(best);
+        return best.below(3);
     }
+
+    private final java.util.Set<BlockPos> campsTried = new java.util.HashSet<>();
 }

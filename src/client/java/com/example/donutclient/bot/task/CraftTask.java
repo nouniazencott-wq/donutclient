@@ -267,7 +267,7 @@ public final class CraftTask extends Task {
                 for (Direction d : Direction.Plane.HORIZONTAL) {
                     BlockPos c = bot.feet().above().relative(d);
                     int f = Blocks2.flags(bot.level(), c, bot.level().getBlockState(c));
-                    if ((f & Blocks2.BREAK) != 0) { bot.act.breakBlock(c); return true; }
+                    if ((f & Blocks2.BREAK) != 0 && !bot.act.lavaBehind(c)) { bot.act.breakBlock(c); return true; }
                 }
                 return false;
             }

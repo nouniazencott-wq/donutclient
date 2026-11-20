@@ -87,7 +87,7 @@ public final class Nav {
             search.coverRadius = coverRadius;
             // The Nether's open spaces are full of lava and things that shoot; solid netherrack is safe.
             var dim = bot.level().dimension();
-            search.openCost = dim == net.minecraft.world.level.Level.NETHER ? 16
+            search.openCost = dim == net.minecraft.world.level.Level.NETHER ? 40
                     : dim == net.minecraft.world.level.Level.END ? endOpenCost : 0;
             search.deepCover = dim == net.minecraft.world.level.Level.END;
         }

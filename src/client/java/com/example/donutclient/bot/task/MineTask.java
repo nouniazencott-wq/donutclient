@@ -99,7 +99,7 @@ public final class MineTask extends Task {
             boolean settled = bot.player().onGround() || bot.player().isInWater();
             if (settled && goal.at(f.getX(), f.getY(), f.getZ()) && bot.act.inReach(target)) {
                 bot.nav.reset();
-                if (++breakTicks > 400) { giveUp(); return false; }
+                if (++breakTicks > 400 || bot.act.lavaBehind(target)) { giveUp(); return false; }
                 bot.act.breakBlock(target);
                 return false;
             }
@@ -109,7 +109,7 @@ public final class MineTask extends Task {
         else if (st == Nav.Status.DONE && walkInto) {
             // Standing in/under it: finish it off if it is somehow still there.
             if (block.test(bot.level().getBlockState(target))) {
-                if (bot.act.inReach(target)) bot.act.breakBlock(target); else giveUp();
+                if (bot.act.inReach(target) && !bot.act.lavaBehind(target)) bot.act.breakBlock(target); else giveUp();
             }
         }
         return false;
