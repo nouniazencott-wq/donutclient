@@ -82,16 +82,27 @@ export function createShardServer({
     };
 
     try {
+      // With a JDK the compiler is the judge; without one, the model proofreads instead.
+      const java = await findJava();
+      const canBuild = java.ok && body.compile !== false;
       const result = await runShard({
         mode,
         request: mode === 'revise' ? body.request : body.idea,
         project: mode === 'revise' ? body.project : null,
+        cheats: body.cheats === true,
+        proofread: !canBuild && body.proofread !== false,
         ask,
-        build: body.compile === false ? null : (project, options) => build(project, join(modsDir, project.id), options),
+        build: canBuild ? (project, options) => build(project, join(modsDir, project.id), options) : null,
         // 'done' is sent below, once the project is safely on disk.
         onEvent: (event) => event.type !== 'done' && emit(event),
         signal: controller.signal,
       });
+      if (!canBuild) {
+        const reason = java.version
+          ? `Found Java ${java.version}, but Minecraft ${TARGET.minecraft} mods need JDK ${TARGET.java}, so it was not compiled.`
+          : `No JDK ${TARGET.java} on this computer, so it was not compiled.`;
+        result.build = { ok: false, skipped: true, reason, errors: null, jarName: null };
+      }
       await saveResult(result, join(modsDir, result.project.id));
       emit({ type: 'done', ...result });
     } catch (error) {

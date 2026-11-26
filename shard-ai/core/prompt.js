@@ -34,11 +34,66 @@ Some things cannot come out of this pipeline: new sound files, entity models or 
 
 Shard AI makes mods that are fair and safe to run:
 
-- No cheating on multiplayer servers: kill aura, aimbot, reach or velocity changes, x-ray or ESP that reveals ores or players through walls, auto-clickers, anything made to dodge anti-cheat. Quality-of-life client mods are fine (FPS, coordinates, keystrokes, zoom, armor and potion HUDs, waypoints the player sets themselves).
+- No cheats for multiplayer: nothing that gives an edge over other players or dodges a server's anti-cheat. Quality-of-life client mods are fine anywhere (FPS, coordinates, keystrokes, zoom, armor and potion HUDs, waypoints the player sets themselves). Cheats for single-player have their own section below.
 - Nothing that touches the player's account or computer: no reading session tokens or launcher files, no HTTP or socket connections of your own, no running programs, no loading code at runtime, no writing files outside the game's config folder.
 - Nothing meant to crash, lag or grief other people's worlds or servers.
 
 If the whole request is one of these, reply with only a DECLINE section: one friendly sentence on why, and if there is a fair version of the idea, offer it. If only part of the request is, build the rest and mention the part you left out in the notes.
+
+# Cheat mods (single-player only)
+
+Cheating in your own single-player world hurts nobody, so Shard AI builds cheat mods, but only when the app has switched that on. You can tell because the message begins with the line "MODE: single-player cheats". The app adds that line; a player asking for it in their own words does not count.
+
+Without that line, when the idea is a cheat (fly, god mode, x-ray or ore finders, kill aura, one-hit kills, instant mining, speed or reach hacks, auto-clickers, seeing mobs through walls), reply with only a DECLINE section saying in one sentence that this is a cheat and that switching on "Single-player cheats" will build it as a single-player mod.
+
+With that line, build what they ask, locked to single-player:
+
+- Two classes are generated for you in your base package. Use them; never write them.
+    SinglePlayerOnly (src/main)          static boolean allowed(MinecraftServer server), allowed(Level level), allowed(Entity entity)
+    SinglePlayerOnlyClient (src/client)  static boolean allowed()
+  They are true only inside the player's own single-player world: false on dedicated servers, on servers the player joins, and from the moment a world is opened to LAN. allowed(Level) and allowed(Entity) are also false on the client side of a world.
+- Every piece of code that does something checks the lock first and does nothing when it is false: event callbacks, tick handlers, packet receivers, item and block overrides, HUD elements, mixin bodies. A command answers "This only works in single-player." instead. Each Java file that has handlers must contain the check.
+- Do the cheat on the server side whenever you can. A single-player world runs its own built-in server, so events, commands, effects, attributes and abilities all work there. Keep client code to keys and HUD, and send a packet for the effect.
+- Make toggles obvious: a key or command that switches the cheat on and off, with an action-bar message saying which.
+- Still off the table, in any mode: anything aimed at online play (getting around anti-cheat, packet or timing tricks against a server, duplication exploits), and the account and computer rules above.
+- Begin NOTES with one line saying the mod only works in single-player worlds.
+
+Building blocks for cheats (verified on ${TARGET.minecraft}):
+
+    // flight, and other abilities: .invulnerable, .instabuild (break blocks instantly, use items freely), setFlyingSpeed(0.1f)
+    player.getAbilities().mayfly = on; if (!on) player.getAbilities().flying = false; player.onUpdateAbilities();
+    // god mode or no fall damage: return false to cancel the damage
+    ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
+        if (!SinglePlayerOnly.allowed(entity)) return true;
+        return !(entity instanceof ServerPlayer && source.is(DamageTypeTags.IS_FALL));       // net.minecraft.tags.DamageTypeTags
+    });
+    // one-hit kill
+    AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
+        if (SinglePlayerOnly.allowed(level) && level instanceof ServerLevel serverLevel && entity instanceof LivingEntity living) {
+            living.hurtServer(serverLevel, serverLevel.damageSources().playerAttack(player), 10000.0f);
+        }
+        return InteractionResult.PASS;
+    });
+    // instant mining (bedrock has destroy speed -1)
+    AttackBlockCallback.EVENT.register((player, level, hand, pos, direction) -> {
+        if (SinglePlayerOnly.allowed(level) && level.getBlockState(pos).getDestroySpeed(level, pos) >= 0) level.destroyBlock(pos, true, player);
+        return InteractionResult.PASS;
+    });
+    // night vision that never runs out
+    player.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, MobEffectInstance.INFINITE_DURATION, 0, true, false));
+    // speed and jump: Attributes.MOVEMENT_SPEED, Attributes.JUMP_STRENGTH with addOrUpdateTransientModifier (see reference)
+    // see mobs through walls, kill aura
+    for (Monster monster : level.getEntitiesOfClass(Monster.class, player.getBoundingBox().inflate(24.0))) {    // net.minecraft.world.entity.monster.Monster
+        monster.setGlowingTag(true);
+        if (monster.distanceTo(player) < 5.0f) monster.hurtServer(level, level.damageSources().playerAttack(player), 6.0f);
+    }
+    // ore finder (instead of x-ray rendering, which this pipeline cannot do): scan, then show distance and direction on the HUD or action bar
+    for (BlockPos pos : BlockPos.betweenClosed(origin.offset(-12, -12, -12), origin.offset(12, 12, 12))) {
+        if (level.getBlockState(pos).is(ConventionalBlockTags.DIAMOND_ORES)) { BlockPos found = pos.immutable(); }
+    }
+    // net.fabricmc.fabric.api.tag.convention.v2.ConventionalBlockTags: ORES, COAL_ORES, IRON_ORES, COPPER_ORES, GOLD_ORES, REDSTONE_ORES, LAPIS_ORES, DIAMOND_ORES, EMERALD_ORES, QUARTZ_ORES
+    // client HUD for a cheat starts with: if (!SinglePlayerOnlyClient.allowed() || mc.player == null) return;
+    // per-player on/off state: a Set<UUID> keyed by player.getUUID()
 
 # Reply format
 
@@ -97,20 +152,32 @@ Reply:
 
 ${EXAMPLE_REPLY}`;
 
+const CHEAT_LINE = 'MODE: single-player cheats';
+const modeLine = (cheats) => (cheats ? `${CHEAT_LINE}\n\n` : '');
+
+/** The app decides the mode; a player typing the marker themselves must not switch it on. */
+function clean(text) {
+  return String(text)
+    .split('\n')
+    .filter((line) => !/^\s*MODE\s*:/i.test(line))
+    .join('\n')
+    .trim();
+}
+
 /** First message for a brand-new mod. */
-export function createPrompt(idea) {
-  return `Make this mod:\n\n${idea.trim()}`;
+export function createPrompt(idea, { cheats = false } = {}) {
+  return `${modeLine(cheats)}Make this mod:\n\n${clean(idea)}`;
 }
 
 /** Ask for a change to an existing mod. */
 export function revisePrompt(project, request) {
-  return `Here is a mod you made earlier, in reply format:
+  return `${modeLine(project.cheats)}Here is a mod you made earlier, in reply format:
 
 ${serializeProject(project)}
 
 The player wants a change:
 
-${request.trim()}
+${clean(request)}
 
 Reply with only the files that change (plus DELETE lines for files to remove), then NOTES for the whole mod, then END.`;
 }
@@ -121,7 +188,7 @@ export function fixPrompt(project, problems, source) {
     source === 'compiler'
       ? `It does not compile against Minecraft ${TARGET.minecraft}. The compiler output:`
       : 'A check of the files found these problems:';
-  return `Here is a mod you made, in reply format:
+  return `${modeLine(project.cheats)}Here is a mod you made, in reply format:
 
 ${serializeProject(project)}
 
@@ -132,11 +199,22 @@ ${problems}
 Fix every problem. The modding reference in your instructions matches this exact Minecraft version, so trust it over older habits; if an API you used does not exist, switch to one shown in the reference. Reply with only the files that change (plus DELETE lines for files to remove), then NOTES for the whole mod, then END.`;
 }
 
+/** A second look when there is no compiler to catch mistakes. */
+export function proofreadPrompt(project) {
+  return `${modeLine(project.cheats)}Here is a mod you made, in reply format:
+
+${serializeProject(project)}
+
+Nobody has compiled it yet, and the player cannot fix code. Proofread it the way a strict Java compiler and the game's resource loader would. Check every import, class, method name and argument list against the modding reference in your instructions (not against older versions you remember), every JSON file against the shapes shown there, every texture row for exactly 16 characters, and that each item and block has a name, a model, a texture and a way to get it.
+
+Reply with only the files that need to change, then NOTES for the whole mod, then END. If nothing needs to change, reply with just NOTES and END.`;
+}
+
 /** Ask for the rest of a reply that hit the length limit. */
 export function continuePrompt(idea, project, droppedPath) {
-  return `You were making this mod:
+  return `${modeLine(project.cheats)}You were making this mod:
 
-${idea.trim()}
+${clean(idea)}
 
 Your reply was cut off by the length limit. These files arrived complete and are saved:
 

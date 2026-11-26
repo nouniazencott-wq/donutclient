@@ -25,6 +25,7 @@ const HELP = `Shard AI: describe a Minecraft mod, get the mod.  (Minecraft ${TAR
 Options
   --out <dir>     where mods are written (default: ./mods)
   --no-build      skip compiling (you still get the full project)
+  --cheats        make a single-player cheat mod (locked to your own worlds)
 
 Needs ANTHROPIC_API_KEY. Compiling needs JDK ${TARGET.java}; without it you get the
 project and can build it later with ./gradlew build.`;
@@ -35,6 +36,7 @@ function parseArgs(argv) {
     const arg = argv[i];
     if (arg === '--out') options.out = resolve(argv[++i] ?? '');
     else if (arg === '--no-build') options.build = false;
+    else if (arg === '--cheats') options.cheats = true;
     else if (arg === '-h' || arg === '--help') options.help = true;
     else options.words.push(arg);
   }
@@ -110,6 +112,8 @@ async function main() {
     mode,
     request,
     project,
+    cheats: options.cheats === true,
+    proofread: !options.build,
     ask,
     build: options.build ? (current, buildOptions) => buildProject(current, join(options.out, current.id), buildOptions) : null,
     onEvent: reporter(),
@@ -119,6 +123,7 @@ async function main() {
   const directory = await saveResult(result, join(options.out, result.project.id));
 
   console.log(`\n${bold(result.project.name)}  ${dim(result.project.id)}`);
+  if (result.project.cheats) console.log('Single-player only: its cheats switch off on servers and LAN worlds.');
   console.log(result.project.description);
   if (result.project.notes) console.log(`\n${result.project.notes}`);
   console.log(`\n${bold('Project')}  ${directory}`);

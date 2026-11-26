@@ -1,240 +1,436 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <title>Shard AI</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Silkscreen:wght@400;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&family=Silkscreen:wght@400;700&display=swap">
 <style>
-  /* Layout: one working column. Composer on top, the mod that came out below it
-     (summary and downloads left, the project's files right). */
+  /* One world, on purpose: a deep cave lit by a crystal. Panels are bevelled like
+     inventory windows, type is a pixel face over a plain reading face, and the
+     three gem colours (shard cyan, amethyst, gold) are the only hues besides
+     lava, which is reserved for cheat mode. */
   :root {
-    --bg: #edf2f3;
-    --surface: #ffffff;
-    --sunken: #e1e9eb;
-    --ink: #10232b;
-    --ink-soft: #4b626c;
-    --line: #cbd8dc;
-    --accent: #0b7c90;
-    --on-accent: #ffffff;
-    --accent-soft: #d3ecf0;
-    --warm: #a85a14;
-    --warm-soft: #f6e6d3;
-    --good: #19704a;
-    --good-soft: #d6efe2;
-    --bad: #ac2a22;
-    --bad-soft: #f8dedb;
-    --code-bg: #f5f8f9;
-    --checker: #dfe7ea;
-    --font-display: "Silkscreen", "IBM Plex Mono", ui-monospace, monospace;
+    color-scheme: dark;
+    --void: #050b10;
+    --cave: #0a161d;
+    --stone: #0f2029;
+    --stone-up: #152c38;
+    --stone-hi: #1d3b49;
+    --line: #264856;
+    --bevel-light: #2c5464;
+    --bevel-dark: #06121a;
+    --ink: #e9f5f7;
+    --ink-soft: #a3bcc4;
+    --ink-faint: #6a8791;
+    --shard: #43e2ec;
+    --shard-deep: #0d8fa1;
+    --on-shard: #032a31;
+    --amethyst: #b9a0ff;
+    --gold: #ffd369;
+    --lava: #ff7352;
+    --lava-deep: #5a1d10;
+    --moss: #73e6a6;
+    --code: #091319;
+    --font-pixel: "Silkscreen", "IBM Plex Mono", ui-monospace, monospace;
     --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
     --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-    --radius: 6px;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) {
-      --bg: #0b161b; --surface: #12222a; --sunken: #0e1c22; --ink: #e3f0f3; --ink-soft: #93abb4; --line: #244049;
-      --accent: #45cfdf; --on-accent: #06252c; --accent-soft: #133a44; --warm: #f0a660; --warm-soft: #3a2a17;
-      --good: #63d39c; --good-soft: #143427; --bad: #ff9088; --bad-soft: #3d1b19; --code-bg: #0e1c22; --checker: #1a2f38;
-      color-scheme: dark;
-    }
-  }
-  :root[data-theme="dark"] {
-    --bg: #0b161b; --surface: #12222a; --sunken: #0e1c22; --ink: #e3f0f3; --ink-soft: #93abb4; --line: #244049;
-    --accent: #45cfdf; --on-accent: #06252c; --accent-soft: #133a44; --warm: #f0a660; --warm-soft: #3a2a17;
-    --good: #63d39c; --good-soft: #143427; --bad: #ff9088; --bad-soft: #3d1b19; --code-bg: #0e1c22; --checker: #1a2f38;
-    color-scheme: dark;
   }
 
   *, *::before, *::after { box-sizing: border-box; }
-  body { background: var(--bg); color: var(--ink); font: 15px/1.55 var(--font-body); }
+  body { background: var(--void); color: var(--ink); font: 15px/1.55 var(--font-body); min-height: 100%; }
+  #sky { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
   .app {
-    max-width: 1120px; margin: 0 auto; padding-block: 20px 48px;
+    position: relative; z-index: 1; max-width: 1180px; margin: 0 auto; padding-block: 16px 56px;
     padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
-    display: flex; flex-direction: column; gap: 20px;
+    display: flex; flex-direction: column; gap: 22px;
   }
-  h1, h2, h3, p { margin: 0; }
-  h2 { font: 400 12px/1.2 var(--font-display); letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-soft); white-space: nowrap; }
-  button, textarea, select { font: inherit; color: inherit; }
-  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  canvas.pixel { image-rendering: pixelated; image-rendering: crisp-edges; display: block; }
+  h1, h2, h3, p, ul, ol { margin: 0; }
+  button, textarea, select, input { font: inherit; color: inherit; }
+  a { color: var(--shard); }
+  :focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+  canvas.px { image-rendering: pixelated; image-rendering: crisp-edges; display: block; }
+  .pixel { font-family: var(--font-pixel); letter-spacing: 0.02em; text-transform: uppercase; }
+  .eyebrow { font: 400 11px/1.2 var(--font-pixel); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-faint); }
+
+  /* bevelled panel */
+  .panel {
+    background: var(--stone); border: 2px solid var(--bevel-dark);
+    box-shadow: inset 2px 2px 0 var(--bevel-light), inset -2px -2px 0 #0a1920, 0 10px 30px rgba(0, 0, 0, 0.35);
+  }
+  .pad { padding: 20px; }
 
   /* header */
-  .top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
-  .brand { display: flex; align-items: center; gap: 10px; }
-  .brand canvas { width: 36px; height: 36px; }
-  .wordmark { font: 700 26px/1 var(--font-display); letter-spacing: -0.02em; }
-  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
-  .chip { font: 500 12px/1 var(--font-mono); padding: 6px 9px; border: 1px solid var(--line); border-radius: 999px; color: var(--ink-soft); background: var(--surface); }
-  .chip.on { color: var(--good); border-color: var(--good); background: var(--good-soft); }
-  .chip.off { color: var(--warm); border-color: var(--warm); background: var(--warm-soft); }
+  .top { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 22px; }
+  .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--ink); margin-right: auto; }
+  .brand canvas { width: 40px; height: 40px; filter: drop-shadow(0 0 10px rgba(67, 226, 236, 0.45)); }
+  .wordmark { font: 700 26px/1 var(--font-pixel); letter-spacing: -0.02em; }
+  .wordmark b { color: var(--shard); font-weight: 700; }
+  nav { display: flex; gap: 6px; flex-wrap: wrap; }
+  .tab {
+    font: 400 12px/1 var(--font-pixel); text-transform: uppercase; padding: 10px 12px; cursor: pointer;
+    background: transparent; border: 2px solid transparent; color: var(--ink-soft);
+  }
+  .tab:hover { color: var(--ink); }
+  .tab[aria-current="page"], .tab[aria-selected="true"] { color: var(--shard); border-color: var(--line); background: var(--stone); }
+  .pills { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .pill { font: 500 12px/1 var(--font-mono); padding: 7px 10px; background: var(--stone); border: 1px solid var(--line); color: var(--ink-soft); white-space: nowrap; }
+  .pill.ok { color: var(--moss); border-color: #2b6a4b; }
+  .pill.warn { color: var(--gold); border-color: #6d5722; }
+  .pill.hot { color: var(--lava); border-color: #7a2e1d; background: #1d0f0c; }
+
+  /* buttons */
+  .btn {
+    font: 700 13px/1 var(--font-pixel); text-transform: uppercase; letter-spacing: 0.02em; text-decoration: none;
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 16px; cursor: pointer;
+    color: var(--ink); background: var(--stone-up); border: 2px solid var(--bevel-dark);
+    box-shadow: inset 2px 2px 0 var(--bevel-light), inset -2px -2px 0 #0a1920, 0 4px 0 #03090c;
+  }
+  .btn:hover:not(:disabled) { background: var(--stone-hi); }
+  .btn:active:not(:disabled) { transform: translateY(3px); box-shadow: inset 2px 2px 0 var(--bevel-light), inset -2px -2px 0 #0a1920, 0 1px 0 #03090c; }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn.primary { background: var(--shard); color: var(--on-shard); box-shadow: inset 2px 2px 0 #b5f7fb, inset -2px -2px 0 var(--shard-deep), 0 4px 0 #063d46; }
+  .btn.primary:hover:not(:disabled) { background: #6eeef5; }
+  .btn.primary:active:not(:disabled) { box-shadow: inset 2px 2px 0 #b5f7fb, inset -2px -2px 0 var(--shard-deep), 0 1px 0 #063d46; }
+  .btn.big { font-size: 16px; padding: 16px 26px; }
+  .btn.small { font-size: 11px; padding: 8px 10px; box-shadow: inset 2px 2px 0 var(--bevel-light), inset -2px -2px 0 #0a1920, 0 2px 0 #03090c; }
+  .btn.danger { color: var(--lava); }
+  .cheat .btn.primary { background: var(--lava); color: #2a0b04; box-shadow: inset 2px 2px 0 #ffc2b3, inset -2px -2px 0 #b63f24, 0 4px 0 #4b170b; }
+  .cheat .btn.primary:hover:not(:disabled) { background: #ff8f73; }
 
   /* composer */
-  .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
-  .composer { padding: 18px; display: flex; flex-direction: column; gap: 12px; }
-  .composer label { font: 600 20px/1.25 var(--font-body); }
-  textarea {
-    width: 100%; min-height: 84px; resize: vertical; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius);
-    background: var(--code-bg); line-height: 1.5;
+  .hero { display: flex; flex-direction: column; gap: 16px; }
+  .hero h1 { font: 700 clamp(22px, 4.6vw, 40px)/1.1 var(--font-pixel); letter-spacing: -0.03em; text-wrap: balance; }
+  .hero h1 em { font-style: normal; color: var(--shard); }
+  .cheat .hero h1 em { color: var(--lava); }
+  .lede { color: var(--ink-soft); max-width: 62ch; }
+  .modes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  @media (max-width: 620px) { .modes { grid-template-columns: minmax(0, 1fr); } }
+  .mode {
+    display: flex; align-items: center; gap: 12px; text-align: left; padding: 12px 14px; cursor: pointer;
+    background: var(--cave); border: 2px solid var(--line); color: var(--ink-soft);
   }
-  textarea::placeholder { color: var(--ink-soft); opacity: 0.8; }
+  .mode canvas { width: 32px; height: 32px; flex: none; }
+  .mode strong { display: block; font: 700 13px/1.3 var(--font-pixel); text-transform: uppercase; color: var(--ink); }
+  .mode span { font-size: 13px; }
+  .mode[aria-pressed="true"] { border-color: var(--shard); background: #0b2730; }
+  .mode.hot[aria-pressed="true"] { border-color: var(--lava); background: #24100b; }
+  .mode.hot[aria-pressed="true"] strong { color: var(--lava); }
+  .lockline { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid #7a2e1d; background: #1d0f0c; color: #ffc8ba; font-size: 13.5px; }
+  .prompt { position: relative; }
+  .prompt textarea {
+    width: 100%; min-height: 104px; resize: vertical; padding: 14px 14px 14px 14px; line-height: 1.5; font-size: 16px;
+    background: var(--code); border: 2px solid var(--bevel-dark); box-shadow: inset 2px 2px 0 #03090c, inset -2px -2px 0 var(--bevel-light);
+  }
+  textarea::placeholder { color: var(--ink-faint); }
+  .ideas-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .cat {
+    font: 400 11px/1 var(--font-pixel); text-transform: uppercase; padding: 7px 9px; cursor: pointer;
+    background: transparent; color: var(--ink-faint); border: 1px solid transparent;
+  }
+  .cat[aria-pressed="true"] { color: var(--gold); border-color: #6d5722; }
   .ideas { display: flex; flex-wrap: wrap; gap: 8px; }
-  .idea {
-    border: 1px dashed var(--line); background: transparent; border-radius: 999px; padding: 5px 11px; font-size: 13px;
-    color: var(--ink-soft); cursor: pointer; text-align: left;
-  }
-  .idea:hover { border-style: solid; border-color: var(--accent); color: var(--ink); }
-  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
-  .btn {
-    border: 1px solid var(--line); background: var(--surface); border-radius: var(--radius); padding: 9px 16px; font-weight: 600;
-    cursor: pointer; text-decoration: none; color: var(--ink); display: inline-flex; align-items: center; gap: 8px;
-  }
-  .btn:hover:not(:disabled) { border-color: var(--accent); }
-  .btn:disabled { opacity: 0.55; cursor: not-allowed; }
-  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-  .btn.primary:hover:not(:disabled) { filter: brightness(1.08); }
-  .hint { color: var(--ink-soft); font-size: 13px; min-width: 0; }
+  .idea { background: var(--cave); border: 1px solid var(--line); padding: 7px 11px; font-size: 13.5px; color: var(--ink-soft); cursor: pointer; text-align: left; }
+  .idea:hover { border-color: var(--shard); color: var(--ink); }
+  .go { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 18px; }
+  .check { display: inline-flex; align-items: center; gap: 8px; color: var(--ink-soft); font-size: 13.5px; cursor: pointer; }
+  .check input { width: 16px; height: 16px; accent-color: var(--shard); }
+  .hint { color: var(--ink-faint); font-size: 13px; min-width: 0; flex: 1 1 220px; }
+  .alert { padding: 12px 14px; border: 2px solid #7a2e1d; background: #1d0f0c; color: #ffc8ba; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; overflow-wrap: anywhere; }
+  .alert span { flex: 1 1 260px; min-width: 0; }
 
-  /* progress */
-  .progress { padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; }
-  .steps { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 0; padding: 0; }
-  .steps li { font: 500 12px/1 var(--font-mono); padding: 7px 10px; border-radius: 4px; background: var(--sunken); color: var(--ink-soft); }
-  .steps li[data-state="active"] { background: var(--accent); color: var(--on-accent); }
-  .steps li[data-state="done"] { background: var(--good-soft); color: var(--good); }
-  .status { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; }
-  .status strong { font-weight: 600; }
-  .status .clock { font: 12px var(--font-mono); color: var(--ink-soft); }
-  .ticker { font: 12px/1.6 var(--font-mono); color: var(--ink-soft); max-height: 7.2em; overflow: auto; margin: 0; padding: 0; list-style: none; }
-  .ticker li { overflow-wrap: anywhere; }
-  @media (prefers-reduced-motion: no-preference) {
-    .steps li[data-state="active"] { animation: pulse 1.4s ease-in-out infinite; }
-    @keyframes pulse { 50% { opacity: 0.65; } }
-  }
-
-  .alert { padding: 12px 14px; border-radius: var(--radius); border: 1px solid var(--bad); background: var(--bad-soft); color: var(--bad); overflow-wrap: anywhere; }
+  /* the forge: what you see while waiting */
+  .forge { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: 16px; }
+  @media (max-width: 860px) { .forge { grid-template-columns: minmax(0, 1fr); } }
+  .forge-side { display: flex; flex-direction: column; gap: 14px; align-items: stretch; }
+  .crystal-wrap { display: flex; justify-content: center; padding: 6px 0 2px; }
+  #crystal { width: 176px; height: 176px; filter: drop-shadow(0 0 22px rgba(67, 226, 236, 0.35)); }
+  .cheat #crystal { filter: drop-shadow(0 0 22px rgba(255, 115, 82, 0.4)); }
+  .now { font: 600 16px/1.35 var(--font-body); text-wrap: balance; text-align: center; }
+  .clock { font: 500 12px var(--font-mono); color: var(--ink-faint); text-align: center; }
+  .meter { height: 12px; background: var(--code); border: 2px solid var(--bevel-dark); box-shadow: inset 2px 2px 0 #03090c; }
+  .meter i { display: block; height: 100%; width: 0; background: repeating-linear-gradient(90deg, var(--shard) 0 8px, #2bbfca 8px 16px); transition: width 0.5s steps(8); }
+  .cheat .meter i { background: repeating-linear-gradient(90deg, var(--lava) 0 8px, #d6532f 8px 16px); }
+  .stages { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+  .stages li { display: flex; align-items: center; gap: 10px; font: 400 12px/1.2 var(--font-pixel); text-transform: uppercase; color: var(--ink-faint); }
+  .stages li::before { content: ""; width: 10px; height: 10px; flex: none; background: var(--stone-hi); }
+  .stages li[data-state="active"] { color: var(--ink); }
+  .stages li[data-state="active"]::before { background: var(--gold); box-shadow: 0 0 10px var(--gold); }
+  .stages li[data-state="done"] { color: var(--moss); }
+  .stages li[data-state="done"]::before { background: var(--moss); }
+  .forge-main { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+  .live { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 14px; }
+  @media (max-width: 620px) { .live { grid-template-columns: minmax(0, 1fr); } }
+  .box { background: var(--code); border: 2px solid var(--bevel-dark); box-shadow: inset 2px 2px 0 #03090c; padding: 12px; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+  .feed { list-style: none; padding: 0; font: 12px/1.7 var(--font-mono); color: var(--ink-soft); height: 204px; overflow: auto; }
+  .feed li { overflow-wrap: anywhere; display: flex; gap: 8px; }
+  .feed li::before { content: "+"; color: var(--moss); flex: none; }
+  .feed li.writing::before { content: ">"; color: var(--gold); }
+  .feed li.writing { color: var(--ink); }
+  .typing { font: 12px/1.6 var(--font-mono); color: #bfe9ee; height: 204px; overflow: hidden; white-space: pre; margin: 0; display: flex; flex-direction: column; justify-content: flex-end; }
+  .typing::after { content: "█"; color: var(--shard); }
+  .easel { display: flex; flex-wrap: wrap; gap: 12px; min-height: 76px; align-items: flex-start; }
+  .easel .empty { color: var(--ink-faint); font-size: 13px; align-self: center; }
+  .swatch { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 72px; }
+  .swatch canvas { width: 64px; height: 64px; background: repeating-conic-gradient(#10232c 0% 25%, #0b1a21 0% 50%) 0 0 / 16px 16px; }
+  .swatch span { font: 10.5px/1.2 var(--font-mono); color: var(--ink-faint); text-align: center; overflow-wrap: anywhere; }
+  .pastime { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 16px; align-items: center; }
+  #ore { width: 96px; height: 96px; cursor: pointer; background: none; border: 0; padding: 0; }
+  #ore canvas { width: 96px; height: 96px; }
+  #ore:active canvas { transform: scale(0.94); }
+  .tip { color: var(--ink-soft); min-height: 3.1em; }
+  .tip b { color: var(--gold); font-weight: 600; }
 
   /* result */
-  .result { display: flex; flex-direction: column; gap: 16px; }
-  .mod-head { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding: 16px 18px; }
-  .mod-head canvas { width: 64px; height: 64px; border-radius: 4px; background: var(--sunken); flex: none; }
-  .mod-title { flex: 1 1 260px; min-width: 0; }
-  .mod-title h1 { font: 600 24px/1.2 var(--font-body); text-wrap: balance; overflow-wrap: anywhere; }
+  .mod-head { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
+  .mod-icon { width: 80px; height: 80px; flex: none; background: var(--code); border: 2px solid var(--bevel-dark); box-shadow: inset 2px 2px 0 #03090c, inset -2px -2px 0 var(--bevel-light); padding: 6px; }
+  .mod-icon canvas { width: 100%; height: 100%; }
+  .mod-title { flex: 1 1 280px; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+  .mod-title h1 { font: 700 26px/1.2 var(--font-body); text-wrap: balance; overflow-wrap: anywhere; }
   .mod-title p { color: var(--ink-soft); }
-  .badges { display: flex; flex-wrap: wrap; gap: 8px; }
-  .grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 16px; align-items: start; }
-  @media (max-width: 860px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+  .result-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 340px); gap: 16px; align-items: start; }
+  @media (max-width: 900px) { .result-grid { grid-template-columns: minmax(0, 1fr); } .side { display: contents; } .side .get { order: -1; } .side .change { order: 2; } }
   .stack { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
-  .card { padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-  .notes { display: flex; flex-direction: column; gap: 8px; overflow-wrap: anywhere; }
-  .notes ul { margin: 0; padding-left: 20px; }
-  .notes code, .steps-list code { font: 13px var(--font-mono); background: var(--sunken); padding: 1px 5px; border-radius: 3px; }
-  .textures { display: flex; flex-wrap: wrap; gap: 12px; }
-  .texture { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 76px; }
-  .texture canvas {
-    width: 64px; height: 64px;
-    background: repeating-conic-gradient(var(--checker) 0% 25%, transparent 0% 50%) 0 0 / 16px 16px;
+  .tabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 10px 10px 0; border-bottom: 2px solid var(--bevel-dark); }
+  .tabs .tab[aria-selected="true"] { border-bottom-color: var(--stone); margin-bottom: -2px; }
+  .view { padding: 18px 20px 22px; display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+  .notes { display: flex; flex-direction: column; gap: 9px; overflow-wrap: anywhere; max-width: 68ch; }
+  .notes ul { padding-left: 20px; }
+  code { font: 13px var(--font-mono); background: var(--code); padding: 1px 6px; }
+  .slots { display: flex; flex-wrap: wrap; gap: 10px; }
+  .slot-card { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 84px; }
+  .slot {
+    width: 56px; height: 56px; padding: 6px; background: #17313d; border: 2px solid var(--bevel-dark); flex: none;
+    box-shadow: inset 2px 2px 0 #071319, inset -2px -2px 0 #2e5868; display: flex; align-items: center; justify-content: center;
   }
-  .texture span { font: 11px/1.2 var(--font-mono); color: var(--ink-soft); text-align: center; overflow-wrap: anywhere; }
-  .steps-list { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
-  .steps-list a { color: var(--accent); }
-  .muted { color: var(--ink-soft); font-size: 13px; }
-  .problems { margin: 0; padding-left: 20px; font-size: 13px; color: var(--warm); display: flex; flex-direction: column; gap: 4px; overflow-wrap: anywhere; }
-  details pre { margin: 8px 0 0; }
+  .slot canvas { width: 100%; height: 100%; }
+  .slot small { font: 9.5px/1.15 var(--font-mono); color: var(--ink-soft); text-align: center; overflow-wrap: anywhere; overflow: hidden; max-height: 100%; }
+  .slot-card span { font-size: 12px; line-height: 1.25; text-align: center; color: var(--ink-soft); overflow-wrap: anywhere; }
+  .recipes { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; }
+  .recipe { background: var(--cave); border: 1px solid var(--line); padding: 14px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .recipe-body { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 44px); gap: 3px; }
+  .grid3 .slot, .recipe .slot { width: 44px; height: 44px; padding: 4px; }
+  .arrow { font: 700 18px var(--font-pixel); color: var(--ink-faint); }
+  .count { font: 700 12px var(--font-pixel); color: var(--gold); }
+  .legend { font-size: 12.5px; color: var(--ink-faint); overflow-wrap: anywhere; }
+  .gallery { display: flex; flex-wrap: wrap; gap: 14px; }
+  .gallery .swatch { width: 92px; cursor: pointer; background: none; border: 0; padding: 0; }
+  .gallery .swatch canvas { width: 80px; height: 80px; outline: 2px solid transparent; }
+  .gallery .swatch[aria-pressed="true"] canvas { outline-color: var(--gold); }
+  .editor { display: grid; grid-template-columns: minmax(0, 320px) minmax(0, 1fr); gap: 18px; align-items: start; background: var(--cave); border: 1px solid var(--line); padding: 16px; }
+  @media (max-width: 620px) { .editor { grid-template-columns: minmax(0, 1fr); } }
+  #paint { width: 100%; max-width: 320px; aspect-ratio: 1; height: auto; cursor: crosshair; touch-action: none; background: repeating-conic-gradient(#10232c 0% 25%, #0b1a21 0% 50%) 0 0 / 12.5% 12.5%; }
+  .tools { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  .palette { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip-color { width: 28px; height: 28px; border: 2px solid var(--bevel-dark); cursor: pointer; padding: 0; background-clip: padding-box; }
+  .chip-color[aria-pressed="true"] { outline: 2px solid var(--gold); outline-offset: 1px; }
+  .chip-color.clear { background: repeating-conic-gradient(#35505b 0% 25%, #1b3340 0% 50%) 0 0 / 10px 10px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  input[type="color"] { width: 44px; height: 32px; padding: 0; border: 2px solid var(--bevel-dark); background: var(--stone-up); cursor: pointer; }
+  .files { display: grid; grid-template-columns: minmax(0, 230px) minmax(0, 1fr); min-height: 300px; }
+  @media (max-width: 720px) { .files { grid-template-columns: minmax(0, 1fr); } .tree { max-height: 190px; border-right: 0; border-bottom: 2px solid var(--bevel-dark); } }
+  .tree { overflow: auto; max-height: 560px; padding: 10px 0; border-right: 2px solid var(--bevel-dark); }
+  .tree h3 { font: 400 10.5px/1 var(--font-pixel); text-transform: uppercase; color: var(--ink-faint); padding: 10px 14px 6px; }
+  .tree button { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 4px 14px; font: 12px/1.4 var(--font-mono); color: var(--ink-soft); cursor: pointer; overflow-wrap: anywhere; }
+  .tree button:hover { color: var(--ink); background: var(--stone-up); }
+  .tree button[aria-current="true"] { color: var(--shard); background: var(--stone-up); }
+  .code-wrap { min-width: 0; display: flex; flex-direction: column; }
+  .code-path { font: 12px var(--font-mono); color: var(--ink-faint); padding: 10px 14px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+  pre.code { font: 12.5px/1.6 var(--font-mono); background: var(--code); margin: 0; padding: 14px; overflow: auto; max-height: 520px; tab-size: 4; flex: 1; }
+  .t-c { color: #5f7f8a; } .t-s { color: #ffd9a0; } .t-k { color: var(--amethyst); } .t-a { color: var(--gold); } .t-n { color: #8de8c0; } .t-t { color: var(--shard); } .t-p { color: #9fd4ff; }
+  .get h2, .change h2, .section-title { font: 700 14px/1.2 var(--font-pixel); text-transform: uppercase; color: var(--ink); }
+  .get, .change { display: flex; flex-direction: column; gap: 12px; }
+  .steps { padding-left: 0; list-style: none; display: flex; flex-direction: column; gap: 10px; counter-reset: step; }
+  .steps li { counter-increment: step; display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 10px; font-size: 14px; color: var(--ink-soft); overflow-wrap: anywhere; }
+  .steps li::before { content: counter(step); font: 700 12px/26px var(--font-pixel); width: 26px; height: 26px; text-align: center; background: var(--stone-hi); color: var(--gold); }
+  .muted { color: var(--ink-faint); font-size: 13px; }
+  .problems { padding-left: 18px; font-size: 13px; color: var(--gold); display: flex; flex-direction: column; gap: 4px; overflow-wrap: anywhere; }
+  .quick { display: flex; flex-wrap: wrap; gap: 6px; }
+  .change textarea { width: 100%; min-height: 76px; resize: vertical; padding: 10px; background: var(--code); border: 2px solid var(--bevel-dark); box-shadow: inset 2px 2px 0 #03090c; }
+  .history { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--ink-faint); }
+  .history li::before { content: "↳ "; color: var(--shard); }
 
-  /* files */
-  .files { padding: 0; overflow: hidden; }
-  .files-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
-  .files select { max-width: 100%; min-width: 0; flex: 1 1 auto; padding: 6px 8px; border: 1px solid var(--line); border-radius: 4px; background: var(--code-bg); font: 12px var(--font-mono); }
-  pre { font: 12.5px/1.6 var(--font-mono); background: var(--code-bg); margin: 0; padding: 14px; overflow: auto; max-height: 560px; tab-size: 4; }
-  .preview { padding: 14px; display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; background: var(--code-bg); }
-  .preview canvas { width: 160px; height: 160px; background: repeating-conic-gradient(var(--checker) 0% 25%, transparent 0% 50%) 0 0 / 20px 20px; }
-  .preview pre { padding: 0; max-height: none; flex: 1 1 200px; min-width: 0; }
+  /* my mods + guide */
+  .page-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 14px; }
+  .page-head h1 { font: 700 clamp(20px, 4vw, 30px)/1.1 var(--font-pixel); letter-spacing: -0.02em; }
+  .shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; }
+  .mod-card { display: flex; flex-direction: column; gap: 12px; padding: 16px; min-width: 0; }
+  .mod-card .top-row { display: flex; gap: 12px; align-items: center; min-width: 0; }
+  .mod-card .slot { width: 52px; height: 52px; }
+  .mod-card h3 { font: 600 16px/1.25 var(--font-body); overflow-wrap: anywhere; }
+  .mod-card p { color: var(--ink-soft); font-size: 13.5px; overflow-wrap: anywhere; flex: 1; }
+  .empty-shelf { color: var(--ink-soft); padding: 28px 20px; text-align: center; }
+  .guide { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+  .guide .panel { display: flex; flex-direction: column; gap: 10px; }
+  .guide h2 { font: 700 14px/1.3 var(--font-pixel); text-transform: uppercase; color: var(--gold); }
+  .guide p, .guide li { color: var(--ink-soft); font-size: 14px; }
+  .guide ul { padding-left: 18px; display: flex; flex-direction: column; gap: 6px; }
+  .faq { display: flex; flex-direction: column; gap: 8px; }
+  .faq details { background: var(--stone); border: 1px solid var(--line); padding: 12px 14px; }
+  .faq summary { cursor: pointer; font-weight: 600; }
+  .faq p { color: var(--ink-soft); margin-top: 8px; max-width: 72ch; }
+  footer { color: var(--ink-faint); font-size: 12px; }
 
-  footer { color: var(--ink-soft); font-size: 12px; }
+  @media (prefers-reduced-motion: no-preference) {
+    .stages li[data-state="active"]::before { animation: blink 1s steps(2) infinite; }
+    @keyframes blink { 50% { opacity: 0.35; } }
+    .typing::after { animation: blink 1s steps(2) infinite; }
+  }
 </style>
 
-<div class="app">
+<canvas id="sky" aria-hidden="true"></canvas>
+
+<div class="app" id="app">
   <header class="top">
-    <div class="brand">
-      <canvas id="logo" class="pixel" width="16" height="16" aria-hidden="true"></canvas>
-      <span class="wordmark">Shard AI</span>
-    </div>
-    <div class="chips">
-      <span class="chip" id="chip-target">Minecraft · Fabric</span>
-      <span class="chip" id="chip-brain">Connecting…</span>
-      <span class="chip" id="chip-compiler" hidden></span>
+    <a class="brand" href="#create" aria-label="Shard AI home">
+      <canvas id="logo" class="px" width="16" height="16" aria-hidden="true"></canvas>
+      <span class="wordmark">Shard <b>AI</b></span>
+    </a>
+    <nav aria-label="Pages">
+      <button class="tab" data-route="create">Create</button>
+      <button class="tab" data-route="mods">My mods</button>
+      <button class="tab" data-route="guide">How to play</button>
+    </nav>
+    <div class="pills">
+      <span class="pill" id="pill-target">Minecraft</span>
+      <span class="pill" id="pill-brain">Connecting…</span>
+      <span class="pill" id="pill-compiler" hidden></span>
     </div>
   </header>
 
-  <section class="panel composer" aria-labelledby="idea-label">
-    <label id="idea-label" for="idea">What mod do you want?</label>
-    <textarea id="idea" placeholder="Describe it like you would to a friend. Example: a sword that shoots fireballs when I right-click, with a 3 second cooldown."></textarea>
-    <div class="ideas" id="ideas" aria-label="Ideas to try"></div>
-    <div class="actions">
-      <button class="btn primary" id="make" disabled>Make my mod</button>
-      <button class="btn" id="stop" hidden>Stop</button>
-      <span class="hint" id="hint"></span>
-    </div>
-  </section>
+  <!-- CREATE -->
+  <main id="route-create" class="stack">
+    <section class="panel pad hero" id="composer" aria-labelledby="headline">
+      <h1 id="headline">Say it. <em>Shard AI builds it.</em></h1>
+      <p class="lede" id="lede">Describe a Minecraft mod in your own words. Shard AI writes the code, the recipes and the pixel-art textures, checks its work, and hands you a complete mod project.</p>
 
-  <section class="panel progress" id="progress" hidden aria-live="polite">
-    <ol class="steps" id="steps"></ol>
-    <div class="status"><strong id="status-text">Starting</strong><span class="clock" id="clock"></span></div>
-    <ul class="ticker" id="ticker"></ul>
-  </section>
-
-  <div class="alert" id="alert" role="alert" hidden></div>
-
-  <section class="result" id="result" hidden>
-    <div class="panel mod-head">
-      <canvas id="mod-icon" class="pixel" width="16" height="16" aria-hidden="true"></canvas>
-      <div class="mod-title">
-        <h1 id="mod-name"></h1>
-        <p id="mod-description"></p>
+      <div class="modes" role="group" aria-label="What kind of mod">
+        <button class="mode" id="mode-normal" aria-pressed="true">
+          <canvas class="px" id="icon-normal" width="16" height="16" aria-hidden="true"></canvas>
+          <span><strong>Normal mod</strong><span>Items, blocks, mobs, commands. Fair on any world or server.</span></span>
+        </button>
+        <button class="mode hot" id="mode-cheat" aria-pressed="false">
+          <canvas class="px" id="icon-cheat" width="16" height="16" aria-hidden="true"></canvas>
+          <span><strong>Single-player cheats</strong><span>Fly, god mode, ore finder. Locked to your own worlds.</span></span>
+        </button>
       </div>
-      <div class="badges" id="badges"></div>
-    </div>
-
-    <div class="grid">
-      <div class="stack">
-        <div class="panel card">
-          <h2>How it works in game</h2>
-          <div class="notes" id="notes"></div>
-        </div>
-        <div class="panel card" id="textures-card">
-          <h2>Textures it drew</h2>
-          <div class="textures" id="textures"></div>
-        </div>
-        <div class="panel card">
-          <h2>Get your mod</h2>
-          <div class="actions" id="downloads"></div>
-          <p class="muted" id="download-note"></p>
-          <ol class="steps-list" id="play-steps"></ol>
-          <ul class="problems" id="problems" hidden></ul>
-          <details id="errors" hidden><summary>Compiler output</summary><pre id="errors-text"></pre></details>
-        </div>
-        <div class="panel card">
-          <h2>Change something</h2>
-          <textarea id="change" placeholder="Make the cooldown shorter. Add a matching pickaxe. Make the ore rarer."></textarea>
-          <div class="actions"><button class="btn" id="revise" disabled>Update mod</button></div>
-        </div>
+      <div class="lockline" id="lockline" hidden>
+        <span><strong>Single-player lock is on.</strong> Every cheat mod made here switches itself off on multiplayer servers and the moment a world is opened to LAN. Shard AI does not make cheats for playing against other people.</span>
       </div>
 
-      <div class="panel files">
-        <div class="files-head">
-          <h2 id="files-title">Files</h2>
-          <select id="file-select" aria-labelledby="files-title"></select>
+      <div class="prompt">
+        <label class="eyebrow" for="idea" id="idea-label">Your mod idea</label>
+        <textarea id="idea" placeholder="A sword that shoots fireballs when I right-click, with a 3 second cooldown."></textarea>
+      </div>
+
+      <div class="ideas-head" id="cats" role="group" aria-label="Idea categories"></div>
+      <div class="ideas" id="ideas"></div>
+
+      <div class="go">
+        <button class="btn primary big" id="make" disabled>Make my mod</button>
+        <button class="btn" id="surprise" type="button">Surprise me</button>
+        <label class="check" id="proof-wrap"><input type="checkbox" id="proof" checked> Proofread it (takes longer, fewer mistakes)</label>
+        <span class="hint" id="hint"></span>
+      </div>
+    </section>
+
+    <div class="alert" id="alert" role="alert" hidden><span id="alert-text"></span></div>
+
+    <section class="panel pad" id="forge" hidden aria-live="polite" aria-labelledby="forge-title">
+      <div class="forge">
+        <div class="forge-side">
+          <span class="eyebrow" id="forge-title">Building your mod</span>
+          <div class="crystal-wrap"><canvas id="crystal" class="px" width="44" height="44" aria-hidden="true"></canvas></div>
+          <p class="now" id="now">Starting up</p>
+          <div class="meter" aria-hidden="true"><i id="meter"></i></div>
+          <p class="clock"><span id="clock">0:00</span> · usually 1 to 4 minutes</p>
+          <ol class="stages" id="stages"></ol>
+          <button class="btn small danger" id="stop">Stop</button>
         </div>
-        <div id="file-view"></div>
+        <div class="forge-main">
+          <div class="live">
+            <div class="box"><span class="eyebrow" id="feed-title">Files written</span><ul class="feed" id="feed"></ul></div>
+            <div class="box"><span class="eyebrow" id="typing-title">Thinking…</span><pre class="typing" id="typing" aria-hidden="true"></pre></div>
+          </div>
+          <div class="box"><span class="eyebrow">Textures being drawn</span><div class="easel" id="easel"><span class="empty">The art shows up here pixel by pixel once the code is written.</span></div></div>
+          <div class="box">
+            <span class="eyebrow">While you wait</span>
+            <div class="pastime">
+              <button id="ore" aria-label="Mine the ore block for shards"><canvas class="px" id="ore-canvas" width="16" height="16"></canvas></button>
+              <div>
+                <p><strong class="pixel" style="color: var(--gold)"><span id="mined">0</span> shards mined</strong></p>
+                <p class="tip" id="tip"></p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="result" class="stack" hidden>
+      <div class="panel pad mod-head">
+        <div class="mod-icon"><canvas id="mod-icon" class="px" width="16" height="16" aria-hidden="true"></canvas></div>
+        <div class="mod-title">
+          <span class="eyebrow" id="mod-kicker">Your mod</span>
+          <h1 id="mod-name"></h1>
+          <p id="mod-description"></p>
+        </div>
+        <div class="pills" id="badges"></div>
+      </div>
+
+      <div class="result-grid">
+        <div class="panel" style="min-width: 0">
+          <div class="tabs" role="tablist" id="tabs"></div>
+          <div class="view" id="view"></div>
+        </div>
+
+        <div class="stack side">
+          <div class="panel pad get">
+            <h2>Get your mod</h2>
+            <div class="row" id="downloads"></div>
+            <p class="muted" id="download-note"></p>
+            <ol class="steps" id="play-steps"></ol>
+            <ul class="problems" id="problems" hidden></ul>
+            <details id="errors" hidden><summary>Compiler output</summary><pre class="code" id="errors-text"></pre></details>
+          </div>
+          <div class="panel pad change">
+            <h2>Change something</h2>
+            <textarea id="change" aria-label="What to change" placeholder="Make the cooldown shorter. Add a matching pickaxe."></textarea>
+            <div class="quick" id="quick"></div>
+            <div class="row"><button class="btn primary" id="revise" disabled>Update mod</button></div>
+            <ul class="history" id="history"></ul>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- MY MODS -->
+  <main id="route-mods" class="stack" hidden>
+    <div class="page-head">
+      <div><span class="eyebrow">Saved in this browser</span><h1>My mods</h1></div>
+      <div class="row">
+        <button class="btn" id="import-btn" type="button">Open a saved mod</button>
+        <input type="file" id="import-file" accept=".json,application/json" hidden>
       </div>
     </div>
-  </section>
+    <div class="shelf" id="shelf"></div>
+    <p class="muted">Each project .zip contains a <code>shard-project.json</code>. Open that file here to bring a mod back on any device.</p>
+  </main>
+
+  <!-- GUIDE -->
+  <main id="route-guide" class="stack" hidden>
+    <div class="page-head"><div><span class="eyebrow">From download to playing</span><h1>How to play your mod</h1></div></div>
+    <div class="guide" id="guide"></div>
+    <div class="faq" id="faq"></div>
+  </main>
 
   <footer id="footer"></footer>
 </div>
 
 <script type="module">
   import { runShard, ShardError } from './core/engine.js';
-  import { EXAMPLE_IDEA, EXAMPLE_REPLY } from './core/example.js';
+  import { EXAMPLE_REPLY } from './core/example.js';
   import { parseReply } from './core/format.js';
   import { parseTexture } from './core/png.js';
-  import { applyReply } from './core/project.js';
+  import { applyReply, normalizeProject } from './core/project.js';
   import { buildFiles } from './core/scaffold.js';
   import { TARGET } from './core/versions.js';
   import { createZip } from './core/zip.js';
@@ -242,55 +438,123 @@
   const $ = (id) => document.getElementById(id);
   const el = (tag, props = {}, ...children) => {
     const node = Object.assign(document.createElement(tag), props);
-    node.append(...children);
+    node.append(...children.filter((child) => child !== null && child !== undefined));
     return node;
   };
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const store = {
+    get(key, fallback) { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } },
+    set(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch { return false; } },
+  };
 
-  const IDEAS = [
-    'A ruby ore with a full set of ruby tools and armor',
-    'A wand that throws snowballs which freeze mobs for 5 seconds',
-    'Slime boots: no fall damage and I jump twice as high',
-    '/sethome saves where I am and /home teleports me back',
-    'A HUD that shows my coordinates, FPS and how worn my held tool is',
-    'A boss zombie with 200 health that drops diamonds',
-  ];
+  // ---------- pixel art used by the page itself ----------
+  const ART = {
+    logo: `. = transparent\na = #06363f\nb = #0d8fa1\nc = #43e2ec\nd = #dcfcff\n---\n................\n...........aa...\n..........acda..\n.........acdca..\n........acdcba..\n.......acdcbba..\n......acdcbba...\n.....acdcbba....\n....acdcbba.....\n....acccba......\n...acbbba.......\n...abbba........\n...abba.........\n....aa..........\n................\n................`,
+    pick: `. = transparent\nk = #2b1d0e\nw = #8a5a2b\na = #06363f\nc = #43e2ec\nd = #dcfcff\n---\n................\n....aaaaaa......\n...acccccdaa....\n....aaaccccda...\n.......aacccak..\n.........accak..\n........kwacca..\n.......kwk.aca..\n......kwk..aca..\n.....kwk...aca..\n....kwk.....a...\n...kwk..........\n..kwk...........\n.kwk............\n.kk.............\n................`,
+    skull: `. = transparent\nk = #2a0b04\nr = #ff7352\no = #ffc2b3\n---\n................\n....kkkkkkkk....\n...kooooooook...\n..koooooooooork.\n..koooooooooork.\n..kokkkookkkork.\n..kokkkookkkork.\n..koooooooooork.\n..koooookoooork.\n...koookkkoork..\n....koooooork...\n....kokokokok...\n....kokokokok...\n.....kkkkkkk....\n................\n................`,
+  };
 
-  const LOGO = `. = transparent
-a = #06363f
-b = #0b7c90
-c = #45cfdf
-d = #d9fbff
----
-................
-...........aa...
-..........acda..
-.........acdca..
-........acdcba..
-.......acdcbba..
-......acdcbba...
-.....acdcbba....
-....acdcbba.....
-....acccba......
-...acbbba.......
-...abbba........
-...abba.........
-....aa..........
-................
-................`;
-
-  const state = { env: { kind: 'detecting' }, project: null, example: true, build: null, checks: [], running: false, controller: null, startedAt: 0, timer: null };
-
-  // ---------- drawing ----------
   function paint(canvas, source) {
-    const texture = parseTexture(source);
+    const texture = parseTexture(source ?? '');
     if (!texture) return false;
     canvas.width = texture.width;
     canvas.height = texture.height;
     canvas.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(texture.rgba), texture.width, texture.height), 0, 0);
     return true;
   }
+  function textureCanvas(source) {
+    const canvas = el('canvas', { className: 'px' });
+    return paint(canvas, source) ? canvas : null;
+  }
+  // Blocks are shown the way an inventory shows them: as a little cube.
+  function cube(top, side) {
+    const canvas = el('canvas', { className: 'px', width: 32, height: 32 });
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    const face = (image, a, b, c, d, e, f, shade) => {
+      ctx.setTransform(a, b, c, d, e, f);
+      ctx.drawImage(image, 0, 0, image.width, image.height, 0, 0, 16, 16);
+      if (shade) { ctx.fillStyle = `rgba(0,0,0,${shade})`; ctx.fillRect(0, 0, 16, 16); }
+    };
+    face(top, 1, 0.5, -1, 0.5, 16, 0, 0);
+    face(side, 1, 0.5, 0, 1, 0, 8, 0.22);
+    face(side, 1, -0.5, 0, 1, 16, 16, 0.42);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    return canvas;
+  }
 
-  // Notes come from the model: build them as DOM nodes, never as markup.
+  // ---------- state ----------
+  const state = {
+    env: { kind: 'detecting' },
+    cheats: false,
+    entry: null,          // the library entry on screen: {key, project, build, checks, idea, madeAt, history}
+    example: true,
+    tab: 'overview',
+    file: null,
+    texture: null,
+    running: false,
+    controller: null,
+    category: null,
+  };
+  const project = () => state.entry?.project ?? null;
+
+  // ---------- library ----------
+  const LIBRARY_KEY = 'shard:mods';
+  const library = {
+    all: () => store.get(LIBRARY_KEY, []).filter((entry) => entry?.project?.id && Array.isArray(entry.project.files)),
+    save(entry) {
+      let entries = [entry, ...library.all().filter((other) => other.key !== entry.key)].slice(0, 30);
+      // Browser storage is small; if it is full, let the oldest mods go.
+      while (!store.set(LIBRARY_KEY, entries) && entries.length > 1) entries = entries.slice(0, -1);
+      store.set('shard:current', entry.key);
+    },
+    remove(key) { store.set(LIBRARY_KEY, library.all().filter((entry) => entry.key !== key)); },
+  };
+
+  // ---------- reading a project ----------
+  const fileOf = (path) => project().files.find((file) => file.path === path) ?? null;
+  const jsonOf = (path) => { try { return JSON.parse(fileOf(path)?.content ?? 'null'); } catch { return null; } };
+  const assets = () => `src/main/resources/assets/${project().id}/`;
+  const titleCase = (name) => name.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+
+  function textureSource(reference) {
+    if (typeof reference !== 'string') return null;
+    const [namespace, path] = reference.includes(':') ? reference.split(':') : ['minecraft', reference];
+    return namespace === project().id ? (fileOf(`${assets()}textures/${path}.png`)?.content ?? null) : null;
+  }
+  // What an item or block looks like, as a canvas (or null for vanilla things).
+  function iconFor(id) {
+    const [namespace, name] = id.includes(':') ? id.split(':') : ['minecraft', id];
+    if (namespace !== project().id) return null;
+    const block = jsonOf(`${assets()}models/block/${name}.json`);
+    if (block?.textures) {
+      const t = block.textures;
+      const top = textureCanvas(textureSource(t.top ?? t.end ?? t.up ?? t.all ?? t.particle));
+      const side = textureCanvas(textureSource(t.side ?? t.all ?? t.north ?? t.particle));
+      if (top && side) return cube(top, side);
+    }
+    const item = jsonOf(`${assets()}models/item/${name}.json`);
+    const layer = item?.textures?.layer0 ?? `${project().id}:item/${name}`;
+    return textureCanvas(textureSource(layer)) ?? textureCanvas(fileOf(`${assets()}textures/block/${name}.png`)?.content);
+  }
+  function displayName(id) {
+    const [namespace, name] = id.replace(/^#/, '').split(':').length > 1 ? id.replace(/^#/, '').split(':') : ['minecraft', id.replace(/^#/, '')];
+    const lang = project() && namespace === project().id ? jsonOf(`${assets()}lang/en_us.json`) : null;
+    return lang?.[`item.${namespace}.${name}`] ?? lang?.[`block.${namespace}.${name}`] ?? titleCase(name.split('/').pop());
+  }
+  function slot(id, count) {
+    const box = el('div', { className: 'slot' });
+    if (id) {
+      const text = String(id);
+      box.title = `${displayName(text)}${text.startsWith('#') ? ' (any)' : ''}`;
+      box.append(iconFor(text.replace(/^#/, '')) ?? el('small', { textContent: displayName(text) }));
+      if (count > 1) box.append(el('span', { className: 'count', textContent: `×${count}`, style: 'position:absolute' }));
+    }
+    return box;
+  }
+  const ingredient = (value) => (typeof value === 'string' ? value : Array.isArray(value) ? ingredient(value[0]) : (value?.item ?? (value?.tag ? `#${value.tag}` : null)));
+
+  // ---------- result views ----------
   function inline(parent, text) {
     for (const part of text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g)) {
       if (!part) continue;
@@ -299,8 +563,8 @@ d = #d9fbff
       else parent.append(part);
     }
   }
-  function renderNotes(container, text) {
-    container.replaceChildren();
+  function notesView(text) {
+    const container = el('div', { className: 'notes' });
     let list = null;
     for (const raw of (text || 'No notes.').split('\n')) {
       const line = raw.trim();
@@ -318,198 +582,601 @@ d = #d9fbff
         container.append(paragraph);
       }
     }
+    return container;
   }
 
-  // ---------- result ----------
-  function badge(text, kind = '') {
-    return el('span', { className: `chip ${kind}`, textContent: text });
-  }
-
-  function showFile(files, path) {
-    const view = $('file-view');
-    const file = files.find((f) => f.path === path) ?? files[0];
-    view.replaceChildren();
-    if (!file) return;
-    const source = state.project.files.find((f) => f.path === file.path);
-    if (source?.kind === 'texture') {
-      const canvas = el('canvas', { className: 'pixel' });
-      paint(canvas, source.content);
-      view.append(el('div', { className: 'preview' }, canvas, el('pre', { textContent: source.content })));
-    } else if (typeof file.data !== 'string') {
-      view.append(el('pre', { textContent: `(binary file, ${file.data.length.toLocaleString()} bytes)` }));
-    } else {
-      view.append(el('pre', { textContent: file.data }));
+  function overviewView() {
+    const lang = jsonOf(`${assets()}lang/en_us.json`) ?? {};
+    const things = Object.entries(lang)
+      .map(([key, name]) => ({ parts: key.split('.'), name }))
+      .filter(({ parts }) => parts.length === 3 && parts[1] === project().id && (parts[0] === 'item' || parts[0] === 'block'));
+    const nodes = [el('span', { className: 'eyebrow', textContent: 'How it works in game' }), notesView(project().notes)];
+    if (things.length) {
+      nodes.push(el('span', { className: 'eyebrow', textContent: `What it adds (${things.length})` }));
+      nodes.push(el('div', { className: 'slots' }, ...things.map(({ parts, name }) =>
+        el('div', { className: 'slot-card' }, slot(`${project().id}:${parts[2]}`), el('span', { textContent: String(name) })))));
     }
+    return nodes;
+  }
+
+  function recipesView() {
+    const prefix = `src/main/resources/data/${project().id}/recipe/`;
+    const cards = [];
+    for (const file of project().files.filter((f) => f.path.startsWith(prefix) && f.path.endsWith('.json'))) {
+      const recipe = jsonOf(file.path);
+      if (!recipe?.result) continue;
+      const type = String(recipe.type ?? '').replace('minecraft:', '');
+      const result = typeof recipe.result === 'string' ? { id: recipe.result } : recipe.result;
+      const used = new Set();
+      let input;
+      if (type === 'crafting_shaped' && Array.isArray(recipe.pattern)) {
+        const cells = [];
+        for (let y = 0; y < 3; y++) for (let x = 0; x < 3; x++) {
+          const id = ingredient(recipe.key?.[(recipe.pattern[y] ?? '')[x]]);
+          if (id) used.add(id);
+          cells.push(slot(id));
+        }
+        input = el('div', { className: 'grid3' }, ...cells);
+      } else if (type === 'crafting_shapeless') {
+        const ids = (recipe.ingredients ?? []).map(ingredient);
+        ids.forEach((id) => id && used.add(id));
+        input = el('div', { className: 'grid3' }, ...Array.from({ length: 9 }, (_, i) => slot(ids[i])));
+      } else {
+        const id = ingredient(recipe.ingredient ?? recipe.base);
+        if (id) used.add(id);
+        input = slot(id);
+      }
+      const label = { crafting_shaped: 'Crafting table', crafting_shapeless: 'Crafting (any order)', smelting: 'Furnace', blasting: 'Blast furnace', smoking: 'Smoker', campfire_cooking: 'Campfire', stonecutting: 'Stonecutter', smithing_transform: 'Smithing table' }[type] ?? titleCase(type);
+      const out = el('div', { style: 'position:relative' }, slot(result.id, result.count ?? 1));
+      cards.push(el('div', { className: 'recipe' },
+        el('span', { className: 'eyebrow', textContent: label }),
+        el('div', { className: 'recipe-body' }, input, el('span', { className: 'arrow', textContent: '→' }), out,
+          el('strong', { textContent: `${displayName(result.id)}${(result.count ?? 1) > 1 ? ` ×${result.count}` : ''}` })),
+        el('p', { className: 'legend', textContent: `Needs: ${[...used].map(displayName).join(', ') || 'nothing'}` })));
+    }
+    if (!cards.length) return [el('p', { className: 'muted', textContent: 'This mod has no crafting or smelting recipes. Check the notes for how to get its things.' })];
+    return [el('div', { className: 'recipes' }, ...cards)];
+  }
+
+  // A small pixel editor, because the textures are yours to fix up.
+  const KEYS = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+  const hex = (r, g, b, a) => '#' + [r, g, b, ...(a < 255 ? [a] : [])].map((v) => v.toString(16).padStart(2, '0')).join('');
+  function gridText(size, rgba) {
+    const palette = new Map();
+    const rows = [];
+    for (let y = 0; y < size; y++) {
+      let row = '';
+      for (let x = 0; x < size; x++) {
+        const i = (y * size + x) * 4;
+        if (rgba[i + 3] === 0) { row += '.'; continue; }
+        const colour = hex(rgba[i], rgba[i + 1], rgba[i + 2], rgba[i + 3]);
+        if (!palette.has(colour)) palette.set(colour, KEYS[palette.size % KEYS.length]);
+        row += palette.get(colour);
+      }
+      rows.push(row);
+    }
+    return ['. = transparent', ...[...palette].map(([colour, key]) => `${key} = ${colour}`), '---', ...rows].join('\n') + '\n';
+  }
+
+  function texturesView() {
+    const textures = project().files.filter((file) => file.kind === 'texture');
+    if (!textures.length) return [el('p', { className: 'muted', textContent: 'This mod has no textures of its own.' })];
+    if (!textures.some((t) => t.path === state.texture)) state.texture = textures[0].path;
+    const gallery = el('div', { className: 'gallery' }, ...textures.map((texture) => {
+      const button = el('button', { className: 'swatch', type: 'button' }, textureCanvas(texture.content) ?? el('canvas'), el('span', { textContent: texture.path.split('/').pop().replace(/\.png$/, '') }));
+      button.setAttribute('aria-pressed', String(texture.path === state.texture));
+      button.addEventListener('click', () => { state.texture = texture.path; renderView(); });
+      return button;
+    }));
+
+    const file = fileOf(state.texture);
+    const parsed = parseTexture(file.content);
+    const size = parsed.width;
+    const pixels = new Uint8ClampedArray(parsed.rgba);
+    const undo = [];
+    const colours = [];
+    for (let i = 0; i < pixels.length; i += 4) {
+      if (pixels[i + 3] === 0) continue;
+      const colour = hex(pixels[i], pixels[i + 1], pixels[i + 2], 255);
+      if (!colours.includes(colour)) colours.push(colour);
+    }
+    let active = colours[0] ?? '#43e2ec';
+    let erasing = false;
+
+    const canvas = el('canvas', { id: 'paint', className: 'px', width: size, height: size });
+    canvas.setAttribute('aria-label', 'Pixel editor');
+    const draw = () => canvas.getContext('2d').putImageData(new ImageData(pixels, size, size), 0, 0);
+    const palette = el('div', { className: 'palette' });
+    const picker = el('input', { type: 'color', value: active.slice(0, 7), ariaLabel: 'Pick a new colour' });
+    const refreshPalette = () => {
+      const clear = el('button', { className: 'chip-color clear', type: 'button', title: 'Eraser' });
+      clear.setAttribute('aria-pressed', String(erasing));
+      clear.addEventListener('click', () => { erasing = true; refreshPalette(); });
+      palette.replaceChildren(clear, ...colours.map((colour) => {
+        const chip = el('button', { className: 'chip-color', type: 'button', title: colour });
+        chip.style.background = colour;
+        chip.setAttribute('aria-pressed', String(!erasing && colour === active));
+        chip.addEventListener('click', () => { active = colour; erasing = false; picker.value = colour; refreshPalette(); });
+        return chip;
+      }));
+    };
+    picker.addEventListener('input', () => {
+      active = picker.value;
+      erasing = false;
+      if (!colours.includes(active)) colours.push(active);
+      refreshPalette();
+    });
+    const commit = () => {
+      file.content = gridText(size, pixels);
+      state.entry.build = state.entry.build?.ok ? { ...state.entry.build, ok: false, skipped: true, reason: 'You edited a texture, so the compiled .jar is out of date.' } : state.entry.build;
+      persist();
+      const preview = gallery.querySelector('[aria-pressed="true"] canvas');
+      if (preview) paint(preview, file.content);
+      renderHead();
+      renderSide();
+    };
+    const put = (event) => {
+      const box = canvas.getBoundingClientRect();
+      const x = Math.floor(((event.clientX - box.left) / box.width) * size);
+      const y = Math.floor(((event.clientY - box.top) / box.height) * size);
+      if (x < 0 || y < 0 || x >= size || y >= size) return;
+      const i = (y * size + x) * 4;
+      if (erasing) pixels.set([0, 0, 0, 0], i);
+      else pixels.set([parseInt(active.slice(1, 3), 16), parseInt(active.slice(3, 5), 16), parseInt(active.slice(5, 7), 16), 255], i);
+      draw();
+    };
+    let down = false;
+    canvas.addEventListener('pointerdown', (event) => { down = true; undo.push(pixels.slice()); if (undo.length > 30) undo.shift(); canvas.setPointerCapture(event.pointerId); put(event); });
+    canvas.addEventListener('pointermove', (event) => { if (down) put(event); });
+    const up = () => { if (down) { down = false; commit(); } };
+    canvas.addEventListener('pointerup', up);
+    canvas.addEventListener('pointercancel', up);
+    const undoButton = el('button', { className: 'btn small', type: 'button', textContent: 'Undo' });
+    undoButton.addEventListener('click', () => { const last = undo.pop(); if (last) { pixels.set(last); draw(); commit(); } });
+    draw();
+    refreshPalette();
+
+    return [
+      gallery,
+      el('div', { className: 'editor' }, canvas, el('div', { className: 'tools' },
+        el('span', { className: 'eyebrow', textContent: `Editing ${state.texture.split('/').pop()}` }),
+        el('p', { className: 'muted', textContent: 'Pick a colour and draw. Your changes are saved into the mod and go into the download.' }),
+        palette,
+        el('div', { className: 'row' }, picker, undoButton))),
+    ];
+  }
+
+  // Tiny syntax colouring: enough to make code readable, nothing more.
+  const JAVA_WORDS = new Set('abstract boolean break byte case catch char class continue default do double else enum extends final finally float for if implements import instanceof int interface long new package private protected public record return short static super switch this throw throws try var void while true false null'.split(' '));
+  function highlight(code, path) {
+    const fragment = document.createDocumentFragment();
+    const json = path.endsWith('.json');
+    const pattern = json
+      ? /("(?:[^"\\]|\\.)*")(\s*:)?|(-?\b\d+(?:\.\d+)?\b)|\b(true|false|null)\b/g
+      : /(\/\/[^\n]*|\/\*[\s\S]*?\*\/)|("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)')|(@\w+)|\b(\d[\d_.]*[fFdDlL]?)\b|\b([A-Za-z_]\w*)\b/g;
+    let last = 0;
+    const span = (text, className) => fragment.append(el('span', { className, textContent: text }));
+    for (const match of code.matchAll(pattern)) {
+      if (match.index > last) fragment.append(code.slice(last, match.index));
+      last = match.index + match[0].length;
+      if (json) {
+        if (match[1]) { span(match[1], match[2] ? 't-p' : 't-s'); if (match[2]) fragment.append(match[2]); }
+        else if (match[3]) span(match[3], 't-n');
+        else span(match[0], 't-k');
+      } else if (match[1]) span(match[1], 't-c');
+      else if (match[2]) span(match[2], 't-s');
+      else if (match[3]) span(match[3], 't-a');
+      else if (match[4]) span(match[4], 't-n');
+      else if (JAVA_WORDS.has(match[5])) span(match[5], 't-k');
+      else if (/^[A-Z]/.test(match[5])) span(match[5], 't-t');
+      else fragment.append(match[5]);
+    }
+    fragment.append(code.slice(last));
+    return fragment;
+  }
+
+  function codeView() {
+    const files = buildFiles(project());
+    const groups = [
+      ['Mod code', (p) => p.endsWith('.java')],
+      ['Recipes, loot, tags', (p) => p.includes('/resources/data/')],
+      ['Models and names', (p) => p.includes('/resources/assets/') && !p.endsWith('.png')],
+      ['Textures', (p) => p.endsWith('.png')],
+      ['Build files', () => true],
+    ];
+    const seen = new Set();
+    if (!files.some((f) => f.path === state.file)) state.file = (project().files.find((f) => f.path.startsWith('src/main/java/')) ?? project().files.find((f) => f.path.endsWith('.java')) ?? files[0]).path;
+    const tree = el('div', { className: 'tree' });
+    const wrap = el('div', { className: 'code-wrap' });
+    const show = (path) => {
+      state.file = path;
+      for (const button of tree.querySelectorAll('button')) button.setAttribute('aria-current', String(button.dataset.path === path));
+      const file = files.find((f) => f.path === path);
+      const source = fileOf(path);
+      const body = el('pre', { className: 'code' });
+      if (source?.kind === 'texture') body.textContent = source.content;
+      else if (typeof file.data !== 'string') body.textContent = `(binary file, ${file.data.length.toLocaleString()} bytes)`;
+      else if (file.data.length < 200_000) body.append(highlight(file.data, path));
+      else body.textContent = file.data;
+      wrap.replaceChildren(el('div', { className: 'code-path', textContent: path }), body);
+    };
+    for (const [title, test] of groups) {
+      const members = files.filter((f) => !seen.has(f.path) && test(f.path));
+      if (!members.length) continue;
+      tree.append(el('h3', { textContent: `${title} (${members.length})` }));
+      for (const file of members) {
+        seen.add(file.path);
+        const button = el('button', { type: 'button', textContent: file.path.split('/').slice(-2).join('/') });
+        button.dataset.path = file.path;
+        button.title = file.path;
+        button.addEventListener('click', () => show(file.path));
+        tree.append(button);
+      }
+    }
+    show(state.file);
+    return [el('div', { className: 'files', style: 'margin: -18px -20px -22px' }, tree, wrap)];
+  }
+
+  const TABS = [['overview', 'Overview', overviewView], ['recipes', 'Recipes', recipesView], ['textures', 'Textures', texturesView], ['code', 'Code', codeView]];
+  function renderView() {
+    $('tabs').replaceChildren(...TABS.map(([key, label]) => {
+      const button = el('button', { className: 'tab', type: 'button', textContent: label });
+      button.setAttribute('role', 'tab');
+      button.setAttribute('aria-selected', String(state.tab === key));
+      button.addEventListener('click', () => { state.tab = key; renderView(); });
+      return button;
+    }));
+    $('view').replaceChildren(...TABS.find(([key]) => key === state.tab)[2]());
+  }
+
+  const pill = (text, kind = '') => el('span', { className: `pill ${kind}`, textContent: text });
+  function renderHead() {
+    const p = project();
+    const build = state.entry.build;
+    $('mod-kicker').textContent = state.example ? 'Example: what a finished mod looks like' : 'Your mod';
+    $('mod-name').textContent = p.name;
+    $('mod-description').textContent = p.description;
+    const icon = p.files.find((f) => f.kind === 'texture' && f.path.endsWith('/icon.png'));
+    if (!icon || !paint($('mod-icon'), icon.content)) paint($('mod-icon'), ART.logo);
+    const badges = [pill(`${p.files.length} files`)];
+    if (p.cheats) badges.push(pill('Single-player only', 'hot'));
+    if (build?.ok) badges.push(pill('Compiled', 'ok'));
+    else if (build && !build.skipped) badges.push(pill('Compile errors', 'warn'));
+    else if (!state.example) badges.push(pill('Checked, not compiled', 'warn'));
+    $('badges').replaceChildren(...badges);
   }
 
   function renderResult() {
-    const project = state.project;
-    if (!project) return;
-    const local = state.env.kind === 'local';
-    const build = state.build;
+    if (!state.entry) return;
     $('result').hidden = false;
+    renderHead();
+    renderView();
+    renderSide();
+  }
 
-    $('mod-name').textContent = project.name;
-    $('mod-description').textContent = project.description;
-    const icon = project.files.find((f) => f.kind === 'texture' && f.path.endsWith('/icon.png'));
-    if (!icon || !paint($('mod-icon'), icon.content)) paint($('mod-icon'), LOGO);
-
-    const badges = [];
-    if (state.example) badges.push(badge('Example mod'));
-    badges.push(badge(`${project.files.length} files`));
-    if (build?.ok) badges.push(badge('Compiled', 'on'));
-    else if (build && !build.skipped) badges.push(badge('Compile errors', 'off'));
-    else if (!state.example) badges.push(badge('Not compiled', 'off'));
-    $('badges').replaceChildren(...badges);
-
-    renderNotes($('notes'), project.notes);
-
-    const textures = project.files.filter((f) => f.kind === 'texture');
-    $('textures-card').hidden = textures.length === 0;
-    $('textures').replaceChildren(
-      ...textures.map((texture) => {
-        const canvas = el('canvas', { className: 'pixel' });
-        paint(canvas, texture.content);
-        return el('div', { className: 'texture' }, canvas, el('span', { textContent: texture.path.split('/').pop().replace(/\.png$/, '') }));
-      }),
-    );
-
-    // downloads
+  function renderSide() {
+    const p = project();
+    const local = state.env.kind === 'local';
+    const build = state.entry.build;
     const downloads = [];
-    if (local && build?.ok) {
-      downloads.push(el('a', { className: 'btn primary', href: `api/jar/${project.id}`, download: build.jarName ?? `${project.id}.jar`, textContent: 'Download .jar' }));
-    }
-    const zipButton = el('button', { className: downloads.length ? 'btn' : 'btn primary', textContent: 'Download project (.zip)' });
-    zipButton.addEventListener('click', () => downloadZip(zipButton));
+    if (local && build?.ok) downloads.push(el('a', { className: 'btn primary', href: `api/jar/${p.id}`, download: build.jarName ?? `${p.id}.jar`, textContent: 'Download .jar' }));
+    const zipButton = el('button', { className: downloads.length ? 'btn' : 'btn primary', type: 'button', textContent: 'Download project' });
+    zipButton.addEventListener('click', downloadZip);
     downloads.push(zipButton);
     $('downloads').replaceChildren(...downloads);
 
-    const steps = [];
-    const step = (...parts) => {
-      const item = el('li');
-      for (const part of parts) item.append(part);
-      steps.push(item);
-    };
+    const step = (...parts) => el('li', {}, el('span', {}, ...parts));
     const link = (text, href) => el('a', { href, target: '_blank', rel: 'noopener', textContent: text });
-    let note = '';
+    const fabric = () => link('Fabric Loader', 'https://fabricmc.net/use/installer/');
+    const api = () => link('Fabric API', 'https://modrinth.com/mod/fabric-api');
+    let note;
+    let steps;
     if (local && build?.ok) {
-      note = 'It compiled. The .jar is the mod itself.';
-      step('Install ', link('Fabric Loader', 'https://fabricmc.net/use/installer/'), ` for Minecraft ${TARGET.minecraft}.`);
-      step('Put the .jar and ', link('Fabric API', 'https://modrinth.com/mod/fabric-api'), ' in your ', el('code', { textContent: '.minecraft/mods' }), ' folder.');
-      step('Start the game with the Fabric profile.');
+      note = 'It compiled. The .jar is the finished mod.';
+      steps = [step('Install ', fabric(), ` for Minecraft ${TARGET.minecraft}.`), step('Put the .jar and ', api(), ' in ', el('code', { textContent: '.minecraft/mods' }), '.'), step('Start the game with the Fabric profile.')];
     } else {
       note = state.example
-        ? 'This example is a real project. The zip has everything needed to build it.'
+        ? 'This example is a real, working project. Download it to see what you get.'
         : build && !build.skipped
-          ? 'Shard AI could not get this one to compile. The project is still yours to download, or ask for a fix below.'
-          : local
-            ? `${build?.reason ?? 'It was not compiled here.'} The zip is the whole project.`
-            : 'The files were checked here but not compiled. The zip is the whole project, and turning it into a .jar takes one more step:';
-      step('Unzip it. With ', link(`JDK ${TARGET.java}`, 'https://adoptium.net'), ' installed, run ', el('code', { textContent: './gradlew build' }), ' in the folder (Windows: ', el('code', { textContent: 'gradlew.bat build' }), '). The .jar appears in ', el('code', { textContent: 'build/libs' }), '.');
-      step('No Java? Upload the folder to a GitHub repository. The Actions tab builds it and gives you the .jar to download.');
-      step('Put the .jar and ', link('Fabric API', 'https://modrinth.com/mod/fabric-api'), ' in ', el('code', { textContent: '.minecraft/mods' }), ' and start Minecraft with ', link('Fabric Loader', 'https://fabricmc.net/use/installer/'), '.');
+        ? 'Shard AI could not get this one to compile. You can still download it, or ask for a fix below.'
+        : local ? (build?.reason ?? 'It was not compiled here.')
+        : 'You get the whole project as a .zip. Turning it into a .jar is one more step:';
+      steps = [
+        step('Unzip it. With ', link(`JDK ${TARGET.java}`, 'https://adoptium.net'), ' installed, run ', el('code', { textContent: './gradlew build' }), ' in the folder. The .jar lands in ', el('code', { textContent: 'build/libs' }), '.'),
+        step('No Java? Upload the folder to a GitHub repository. Its Actions tab builds the .jar for you.'),
+        step('Put the .jar and ', api(), ' in ', el('code', { textContent: '.minecraft/mods' }), ' and start Minecraft with ', fabric(), '.'),
+      ];
     }
     $('download-note').textContent = note;
     $('play-steps').replaceChildren(...steps);
-
-    $('problems').hidden = state.checks.length === 0;
-    $('problems').replaceChildren(...state.checks.map((text) => el('li', { textContent: text })));
+    const checks = state.entry.checks ?? [];
+    $('problems').hidden = checks.length === 0;
+    $('problems').replaceChildren(...checks.map((text) => el('li', { textContent: text })));
     const failed = build && !build.ok && !build.skipped && build.errors;
     $('errors').hidden = !failed;
     $('errors-text').textContent = failed ? build.errors : '';
 
-    // files
-    const files = buildFiles(project);
-    const select = $('file-select');
-    const previous = select.value;
-    select.replaceChildren(...files.map((file) => el('option', { value: file.path, textContent: file.path })));
-    const first = files.find((f) => f.path === previous) ?? files.find((f) => f.path.startsWith('src/main/java/')) ?? files.find((f) => f.path.endsWith('.java')) ?? files[0];
-    select.value = first?.path ?? '';
-    select.onchange = () => showFile(files, select.value);
-    showFile(files, select.value);
-    $('files-title').textContent = `Files (${files.length})`;
+    const quick = p.cheats
+      ? ['Add a key to switch it on and off', 'Show on the HUD when it is active', 'Make it stronger']
+      : ['Make it stronger', 'Add a crafting recipe', 'Change the colours', 'Add a tooltip'];
+    $('quick').replaceChildren(...quick.map((text) => {
+      const button = el('button', { className: 'idea', type: 'button', textContent: text });
+      button.addEventListener('click', () => { $('change').value = text; $('change').focus(); });
+      return button;
+    }));
+    $('history').replaceChildren(...(state.entry.history ?? []).slice(-4).map((text) => el('li', { textContent: text })));
+    refreshButtons();
   }
 
-  async function downloadZip(button) {
-    const project = state.project;
-    const files = buildFiles(project).map((file) => ({ path: `${project.id}/${file.path}`, data: file.data, executable: file.executable }));
+  async function downloadZip() {
+    const p = project();
+    const files = buildFiles(p).map((file) => ({ path: `${p.id}/${file.path}`, data: file.data, executable: file.executable }));
     const blob = new Blob([createZip(files)], { type: 'application/zip' });
-    const filename = `${project.id}.zip`;
+    const filename = `${p.id}.zip`;
     if (state.env.downloads) {
-      try {
-        await state.env.downloads.save({ filename, data: blob });
-      } catch (error) {
-        if (error?.code !== 'declined') showAlert('The download could not be saved from this view. Open Shard AI in a browser on a computer and try again.');
-      }
+      try { await state.env.downloads.save({ filename, data: blob }); }
+      catch (error) { if (error?.code !== 'declined') showAlert('The download could not be saved from this view. Open Shard AI in a browser on a computer and try again.'); }
       return;
     }
     const url = URL.createObjectURL(blob);
     const anchor = el('a', { href: url, download: filename });
-    button.after(anchor);
+    document.body.append(anchor);
     anchor.click();
     anchor.remove();
     setTimeout(() => URL.revokeObjectURL(url), 10_000);
   }
 
-  // ---------- progress ----------
-  function showAlert(message) {
-    $('alert').textContent = message;
-    $('alert').hidden = !message;
+  function persist() {
+    if (state.example || !state.entry) return;
+    library.save(state.entry);
   }
 
-  function setSteps(active) {
-    const names = state.env.kind === 'local' && state.env.status?.java?.ok
-      ? [['write', 'Write'], ['check', 'Check'], ['build', 'Compile'], ['done', 'Ready']]
-      : [['write', 'Write'], ['check', 'Check'], ['done', 'Ready']];
-    const order = names.map(([key]) => key);
-    const key = active === 'fix' ? 'build' : active;
-    const index = order.indexOf(key);
-    $('steps').replaceChildren(
-      ...names.map(([name, label], i) => {
-        const item = el('li', { textContent: label });
-        item.dataset.state = i < index || key === 'done' ? 'done' : i === index ? 'active' : 'todo';
-        return item;
-      }),
-    );
+  // ---------- composer ----------
+  const IDEAS = {
+    Tools: ['A ruby ore with a full set of ruby tools and armor', 'A grappling hook that pulls me to the block I aim at', 'A hammer that mines a 3x3 area'],
+    Magic: ['A wand that throws snowballs which freeze mobs for 5 seconds', 'A staff that heals me and nearby animals', 'Boots that leave a trail of flowers'],
+    Blocks: ['A trampoline block that launches you sky high', 'A lamp block that glows brighter at night', 'A glowing crystal ore that only spawns deep underground'],
+    Mobs: ['A boss zombie with 200 health that drops diamonds', 'A friendly cow that gives chocolate milk', 'A fast skeleton that drops extra bones'],
+    Food: ['A golden cookie that gives speed and night vision', 'Spicy tacos that set you on fire but make you strong'],
+    Commands: ['/sethome saves where I am and /home teleports me back', '/heal fills my health and hunger', 'A daily reward command that gives a random item'],
+    HUD: ['A HUD that shows my coordinates, FPS and how worn my held tool is', 'Show the name and health of the mob I am looking at'],
+  };
+  const CHEAT_IDEAS = {
+    Movement: ['Press F to toggle flying in survival', 'Super speed and super jump while I hold a key', 'No fall damage, ever'],
+    Combat: ['God mode with a /god command', 'One-hit kill any mob', 'Kill aura that hits monsters within 5 blocks'],
+    Mining: ['Instant mining of any block', 'A HUD arrow that points to the nearest diamond ore', 'Auto-smelt every ore I mine'],
+    Vision: ['See all monsters through walls with a glow', 'Permanent night vision with a toggle key'],
+    Items: ['/kit gives me full netherite gear', 'Tools that never break'],
+  };
+  const ideaSet = () => (state.cheats ? CHEAT_IDEAS : IDEAS);
+  function renderIdeas() {
+    const set = ideaSet();
+    if (!set[state.category]) state.category = Object.keys(set)[0];
+    $('cats').replaceChildren(el('span', { className: 'eyebrow', textContent: 'Ideas:' }), ...Object.keys(set).map((name) => {
+      const button = el('button', { className: 'cat', type: 'button', textContent: name });
+      button.setAttribute('aria-pressed', String(name === state.category));
+      button.addEventListener('click', () => { state.category = name; renderIdeas(); });
+      return button;
+    }));
+    $('ideas').replaceChildren(...set[state.category].map((idea) => {
+      const button = el('button', { className: 'idea', type: 'button', textContent: idea });
+      button.addEventListener('click', () => { $('idea').value = idea; $('idea').focus(); });
+      return button;
+    }));
+  }
+  function setCheats(on) {
+    state.cheats = on;
+    $('app').classList.toggle('cheat', on);
+    $('mode-normal').setAttribute('aria-pressed', String(!on));
+    $('mode-cheat').setAttribute('aria-pressed', String(on));
+    $('lockline').hidden = !on;
+    $('headline').replaceChildren(on ? 'Cheat in ' : 'Say it. ', el('em', { textContent: on ? 'your own world.' : 'Shard AI builds it.' }));
+    $('lede').textContent = on
+      ? 'Describe the cheat you want for your own worlds. Shard AI writes it as a mod with a built-in lock, so it only ever works in single-player.'
+      : 'Describe a Minecraft mod in your own words. Shard AI writes the code, the recipes and the pixel-art textures, checks its work, and hands you a complete mod project.';
+    $('idea').placeholder = on ? 'Press F to fly in survival mode, with a message that says when it is on.' : 'A sword that shoots fireballs when I right-click, with a 3 second cooldown.';
+    $('make').textContent = on ? 'Make my cheat mod' : 'Make my mod';
+    state.category = null;
+    renderIdeas();
+  }
+
+  function showAlert(message, action) {
+    $('alert-text').textContent = message ?? '';
+    $('alert').hidden = !message;
+    $('alert').querySelector('button')?.remove();
+    if (message && action) {
+      const button = el('button', { className: 'btn small', type: 'button', textContent: action.label });
+      button.addEventListener('click', action.run);
+      $('alert').append(button);
+    }
+  }
+  function refreshButtons() {
+    const ready = state.env.kind === 'local' || state.env.kind === 'claude';
+    $('make').disabled = !ready || state.running;
+    $('revise').disabled = !ready || state.running || !state.entry;
+  }
+
+  // ---------- the forge (waiting screen) ----------
+  const TIPS = [
+    ['Tip', 'The more detail you give, the closer the mod. Say what it looks like, how you get it and what it does.'],
+    ['Did you know', 'Every Minecraft texture is just 16 by 16 pixels. Shard AI draws them one row at a time.'],
+    ['Tip', 'After it is done you can change anything: "make it purple", "add a pickaxe", "make the ore rarer".'],
+    ['Did you know', 'Mods go in the mods folder inside .minecraft, next to Fabric API.'],
+    ['Tip', 'You can repaint any texture yourself in the Textures tab.'],
+    ['Did you know', 'A Minecraft second is 20 ticks. A 3 second cooldown is 60 ticks in the code.'],
+    ['Tip', 'Open the Recipes tab to see exactly how to craft what you asked for.'],
+    ['Did you know', 'Shard AI works from a reference checked against the real Minecraft ' + TARGET.minecraft + ' game files.'],
+  ];
+  const forge = { stage: 'think', progress: 0, target: 0, files: 0, textures: new Map(), started: 0, clockTimer: null, tipTimer: null, frame: 0 };
+
+  function stageList() {
+    const compile = state.env.kind === 'local' && state.env.status?.java?.ok;
+    const proof = !compile && $('proof').checked;
+    return [['think', 'Thinking it through'], ['code', 'Writing the code'], ['art', 'Drawing textures'], ['check', 'Checking every file'],
+      ...(proof ? [['proofread', 'Proofreading']] : []), ...(compile ? [['build', 'Compiling']] : []), ['done', 'Ready']];
+  }
+  function setStage(key) {
+    forge.stage = key;
+    const list = stageList();
+    const index = list.findIndex(([name]) => name === key);
+    $('stages').replaceChildren(...list.map(([name, label], i) => {
+      const item = el('li', { textContent: label });
+      item.dataset.state = key === 'done' || i < index ? 'done' : i === index ? 'active' : 'todo';
+      return item;
+    }));
+    const base = { think: 0.04, code: 0.12, art: 0.55, check: 0.72, proofread: 0.8, build: 0.86, done: 1 }[key] ?? 0;
+    forge.target = Math.max(forge.target, base);
+    $('meter').style.width = `${Math.round(forge.target * 100)}%`;
+  }
+
+  function drawCrystal() {
+    const canvas = $('crystal');
+    const ctx = canvas.getContext('2d');
+    const logo = parseTexture(ART.logo);
+    const size = 44;
+    const offset = 6;
+    forge.progress += (forge.target - forge.progress) * 0.06;
+    forge.frame++;
+    ctx.clearRect(0, 0, size, size);
+    const reveal = Math.round(32 * (1 - forge.progress));
+    const hot = state.cheats;
+    for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) {
+      const i = ((y >> 1) * 16 + (x >> 1)) * 4;
+      if (logo.rgba[i + 3] === 0) continue;
+      const grown = y >= reveal;
+      let [r, g, b] = [logo.rgba[i], logo.rgba[i + 1], logo.rgba[i + 2]];
+      if (hot) [r, g, b] = [Math.min(255, g + 40), Math.round(r * 0.9 + 40), Math.round(b * 0.35)];
+      const glint = grown && Math.abs(((x - y + (forge.frame >> 1)) % 64) - 32) < 2 ? 45 : 0;
+      ctx.fillStyle = grown ? `rgb(${Math.min(255, r + glint)},${Math.min(255, g + glint)},${Math.min(255, b + glint)})` : 'rgba(60,96,110,0.35)';
+      ctx.fillRect(offset + x, offset + y, 1, 1);
+    }
+    for (let n = 0; n < 5; n++) {
+      const t = (forge.frame / 40 + n * 1.3) % 6.283;
+      const px = Math.round(22 + Math.cos(t + n) * (14 + n));
+      const py = Math.round(22 + Math.sin(t * 1.3 + n) * (15 + n));
+      ctx.fillStyle = n % 2 ? '#ffd369' : hot ? '#ff7352' : '#b9a0ff';
+      if ((forge.frame + n * 7) % 20 < 14) ctx.fillRect(px, py, 1, 1);
+    }
+    if (state.running && !reducedMotion) requestAnimationFrame(drawCrystal);
+  }
+
+  // Mining mini-game: something to do with your hands while the mod is made.
+  const ORE = { hits: 0, gem: 0, gems: [['#1b3a6b', '#3f7fd9', '#8fd3ff'], ['#4a1c6b', '#9a5fe0', '#d9b8ff'], ['#6b4a12', '#e0a82e', '#ffe9a3'], ['#0f5a36', '#2fc97a', '#b6f5d2'], ['#6b1c1c', '#e04a4a', '#ffb8b8']] };
+  function drawOre() {
+    const ctx = $('ore-canvas').getContext('2d');
+    let seed = 7 + ORE.gem * 131;
+    const random = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+    const stone = ['#7d7d7d', '#8f8f8f', '#6a6a6a', '#7d7d7d'];
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { ctx.fillStyle = stone[Math.floor(random() * 4)]; ctx.fillRect(x, y, 1, 1); }
+    const [dark, mid, light] = ORE.gems[ORE.gem % ORE.gems.length];
+    for (let n = 0; n < 5; n++) {
+      const x = 1 + Math.floor(random() * 12);
+      const y = 1 + Math.floor(random() * 12);
+      ctx.fillStyle = dark; ctx.fillRect(x, y + 1, 1, 1); ctx.fillRect(x + 1, y + 2, 1, 1);
+      ctx.fillStyle = mid; ctx.fillRect(x + 1, y + 1, 2, 1); ctx.fillRect(x + 1, y, 1, 1);
+      ctx.fillStyle = light; ctx.fillRect(x + 2, y, 1, 1);
+    }
+    ctx.fillStyle = 'rgba(0,0,0,0.7)';
+    const cracks = [[7, 7], [8, 8], [6, 8], [9, 7], [8, 6], [5, 9], [10, 9], [7, 10], [4, 6], [11, 5], [9, 11], [6, 4], [3, 10], [12, 11], [10, 3], [5, 12]];
+    for (const [x, y] of cracks.slice(0, ORE.hits * 4)) ctx.fillRect(x, y, 1, 1);
+  }
+  function mine() {
+    ORE.hits++;
+    if (ORE.hits >= 5) {
+      ORE.hits = 0;
+      ORE.gem = Math.floor(Math.random() * ORE.gems.length);
+      const total = store.get('shard:mined', 0) + 1 + Math.floor(Math.random() * 3);
+      store.set('shard:mined', total);
+      $('mined').textContent = total;
+    }
+    drawOre();
+  }
+
+  function showTip() {
+    const [label, text] = TIPS[Math.floor(Math.random() * TIPS.length)];
+    $('tip').replaceChildren(el('b', { textContent: `${label}: ` }), text);
+  }
+
+  function startForge() {
+    Object.assign(forge, { progress: 0, target: 0, files: 0, textures: new Map(), started: Date.now(), frame: 0 });
+    $('feed').replaceChildren();
+    $('typing').textContent = '';
+    $('typing-title').textContent = 'Thinking…';
+    $('feed-title').textContent = 'Files written';
+    $('easel').replaceChildren(el('span', { className: 'empty', textContent: 'The art shows up here pixel by pixel once the code is written.' }));
+    $('now').textContent = 'Thinking about your mod';
+    $('mined').textContent = store.get('shard:mined', 0);
+    setStage('think');
+    drawOre();
+    showTip();
+    clearInterval(forge.clockTimer);
+    clearInterval(forge.tipTimer);
+    const tick = () => {
+      const seconds = Math.round((Date.now() - forge.started) / 1000);
+      $('clock').textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+    };
+    tick();
+    forge.clockTimer = setInterval(tick, 1000);
+    forge.tipTimer = setInterval(showTip, 9000);
+    drawCrystal();
+  }
+  function stopForge() {
+    clearInterval(forge.clockTimer);
+    clearInterval(forge.tipTimer);
   }
 
   function onEvent(event) {
     if (event.type === 'step') {
-      setSteps(event.step);
-      $('status-text').textContent = event.message;
+      $('now').textContent = event.message;
+      if (event.step === 'write') setStage(forge.files ? 'code' : 'think');
+      else if (event.step === 'fix') setStage(forge.stage === 'build' ? 'build' : 'check');
+      else setStage(event.step);
     } else if (event.type === 'writing') {
-      const ticker = $('ticker');
-      ticker.replaceChildren(...event.files.map((path) => el('li', { textContent: path })));
-      ticker.scrollTop = ticker.scrollHeight;
-      if (event.current?.type === 'NOTES') $('status-text').textContent = 'Writing the notes';
+      const writingPath = event.current && (event.current.type === 'FILE' || event.current.type === 'TEXTURE') ? event.current.path : null;
+      if (event.files.length !== forge.files || writingPath) {
+        forge.files = event.files.length;
+        $('feed-title').textContent = `Files written (${event.files.length})`;
+        $('feed').replaceChildren(...event.files.map((path) => {
+          const item = el('li', { textContent: path.replace(/^src\/(main|client)\/(java|resources)\//, '') });
+          if (path === writingPath) item.className = 'writing';
+          return item;
+        }));
+        $('feed').scrollTop = $('feed').scrollHeight;
+      }
+      if (event.phase === 'write') {
+        if (event.current?.type === 'TEXTURE') setStage('art');
+        else if (event.files.length && forge.stage === 'think') setStage('code');
+        forge.target = Math.max(forge.target, Math.min(0.7, 0.12 + event.files.length * 0.022));
+        $('meter').style.width = `${Math.round(forge.target * 100)}%`;
+      }
+      if (event.tail) {
+        $('typing-title').textContent = `Writing ${event.current.path.split('/').pop()}`;
+        $('typing').textContent = event.tail;
+      } else if (event.current?.type === 'NOTES') {
+        $('typing-title').textContent = 'Writing your instructions';
+      }
+      for (const texture of event.textures ?? []) {
+        let card = forge.textures.get(texture.path);
+        if (!card) {
+          if (!forge.textures.size) $('easel').replaceChildren();
+          const canvas = el('canvas', { className: 'px', width: 16, height: 16 });
+          card = el('div', { className: 'swatch' }, canvas, el('span', { textContent: texture.path.split('/').pop().replace(/\.png$/, '') }));
+          forge.textures.set(texture.path, card);
+          $('easel').append(card);
+        }
+        paintPartial(card.querySelector('canvas'), texture.content);
+      }
     } else if (event.type === 'build_progress') {
-      $('status-text').textContent = event.message;
-    } else if (event.type === 'checked') {
-      setSteps(state.env.kind === 'local' && state.env.status?.java?.ok ? 'build' : 'done');
+      $('now').textContent = event.message;
     }
   }
-
-  function setRunning(running) {
-    state.running = running;
-    $('stop').hidden = !running;
-    $('progress').hidden = !running && $('progress').dataset.keep !== 'true';
-    refreshButtons();
-    clearInterval(state.timer);
-    if (running) {
-      state.startedAt = Date.now();
-      const tick = () => {
-        const seconds = Math.round((Date.now() - state.startedAt) / 1000);
-        $('clock').textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
-      };
-      tick();
-      state.timer = setInterval(tick, 1000);
-    }
-  }
-
-  function refreshButtons() {
-    const ready = state.env.kind === 'local' || state.env.kind === 'claude';
-    $('make').disabled = !ready || state.running;
-    $('revise').disabled = !ready || state.running || !state.project;
+  // A texture that is still being written: paint the rows that exist so far.
+  function paintPartial(canvas, content) {
+    const [head, rows = ''] = content.split(/^-{3,}\s*$/m);
+    const lines = rows.split('\n').filter((line) => line.trim());
+    const size = Math.max(16, ...lines.map((line) => line.trimEnd().length)) > 16 ? 32 : 16;
+    const padded = [...lines, ...Array.from({ length: Math.max(0, size - lines.length) }, () => '.'.repeat(size))];
+    paint(canvas, `${head}\n. = transparent\n---\n${padded.join('\n')}`);
   }
 
   // ---------- talking to the brain ----------
@@ -523,7 +1190,6 @@ d = #d9fbff
     refused: 'Claude declined this request. Try describing the mod differently.',
     prompt_too_large: 'This mod has grown too big to send in one go. Start a new, smaller mod.',
   };
-
   async function claudeAsk({ system, user, onText, signal }) {
     try {
       const { text, truncated } = await state.env.sample(
@@ -543,11 +1209,11 @@ d = #d9fbff
     }
   }
 
-  async function runLocal(mode, request, signal) {
+  async function runLocal(mode, request, options, signal) {
     const response = await fetch(mode === 'revise' ? 'api/revise' : 'api/make', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(mode === 'revise' ? { request, project: state.project } : { idea: request }),
+      body: JSON.stringify(mode === 'revise' ? { request, project: project(), ...options } : { idea: request, ...options }),
       signal,
     });
     if (!response.ok || !response.body) {
@@ -578,56 +1244,182 @@ d = #d9fbff
   async function run(mode) {
     const box = mode === 'revise' ? $('change') : $('idea');
     const request = box.value.trim();
-    if (!request) {
-      box.focus();
-      return;
-    }
+    if (!request) { box.focus(); return; }
+    const options = { cheats: mode === 'revise' ? Boolean(project().cheats || state.cheats) : state.cheats, proofread: $('proof').checked };
     showAlert('');
-    $('ticker').replaceChildren();
-    $('progress').dataset.keep = 'false';
-    setSteps('write');
-    $('status-text').textContent = 'Thinking about your mod (this can take a minute or two)';
     state.controller = new AbortController();
-    setRunning(true);
-    $('progress').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    state.running = true;
+    $('composer').hidden = true;
+    $('result').hidden = true;
+    $('forge').hidden = false;
+    $('app').classList.toggle('cheat', options.cheats);
+    refreshButtons();
+    startForge();
+    $('forge').scrollIntoView({ block: 'start', behavior: reducedMotion ? 'auto' : 'smooth' });
 
     try {
       const signal = state.controller.signal;
       const result = state.env.kind === 'local'
-        ? await runLocal(mode, request, signal)
-        : await runShard({ mode, request, project: mode === 'revise' ? state.project : null, ask: claudeAsk, onEvent, signal });
-      state.project = result.project;
-      state.build = result.build;
-      state.checks = result.checks ?? [];
+        ? await runLocal(mode, request, options, signal)
+        : await runShard({ mode, request, project: mode === 'revise' ? project() : null, ...options, ask: claudeAsk, onEvent, signal });
+      const previous = mode === 'revise' && !state.example ? state.entry : null;
+      state.entry = {
+        key: previous?.key ?? `${result.project.id}-${Date.now()}`,
+        project: result.project,
+        build: result.build,
+        checks: result.checks ?? [],
+        idea: previous?.idea ?? request,
+        madeAt: previous?.madeAt ?? Date.now(),
+        history: [...(previous?.history ?? []), ...(mode === 'revise' ? [request] : [])],
+      };
       state.example = false;
+      state.tab = 'overview';
       if (mode === 'revise') $('change').value = '';
-      setSteps('done');
-      $('status-text').textContent = result.build?.ok ? 'Your mod is ready and compiled' : 'Your mod is ready';
-      $('progress').dataset.keep = 'true';
-      $('ticker').replaceChildren();
-      remember();
-      renderResult();
-      $('result').scrollIntoView({ block: 'start', behavior: 'smooth' });
+      persist();
+      setStage('done');
     } catch (error) {
-      const cancelled = error?.code === 'cancelled' || error?.name === 'AbortError';
-      if (!cancelled) showAlert(error instanceof ShardError ? error.message : `Something went wrong: ${error?.message ?? error}`);
+      const code = error?.code;
+      if (code === 'needs_cheats' || (code === 'declined' && /single-player cheats/i.test(error.message) && !options.cheats)) {
+        showAlert(error.message, { label: 'Switch it on and retry', run: () => { setCheats(true); run(mode); } });
+      } else if (code !== 'cancelled' && error?.name !== 'AbortError') {
+        showAlert(error instanceof ShardError ? error.message : `Something went wrong: ${error?.message ?? error}`);
+      }
     } finally {
-      setRunning(false);
+      state.running = false;
+      stopForge();
+      $('forge').hidden = true;
+      $('composer').hidden = false;
+      $('app').classList.toggle('cheat', state.cheats);
+      refreshButtons();
+      renderResult();
+      (state.example || !$('alert').hidden ? $('composer') : $('result')).scrollIntoView({ block: 'start', behavior: reducedMotion ? 'auto' : 'smooth' });
     }
   }
 
-  // Keep the last mod across a reload: making one costs time and usage.
-  function remember() {
-    try {
-      localStorage.setItem('shard:last', JSON.stringify({ project: state.project, build: state.build, checks: state.checks, idea: $('idea').value }));
-    } catch { /* storage unavailable: fine */ }
+  // ---------- my mods ----------
+  function openEntry(entry, example = false) {
+    state.entry = entry;
+    state.example = example;
+    state.tab = 'overview';
+    state.file = null;
+    state.texture = null;
+    if (!example) store.set('shard:current', entry.key);
+    renderResult();
   }
-  function recall() {
+  function renderShelf() {
+    const entries = library.all();
+    if (!entries.length) {
+      $('shelf').replaceChildren(el('div', { className: 'panel empty-shelf', style: 'grid-column: 1 / -1' },
+        el('p', { textContent: 'No mods yet. Make one on the Create page and it will be kept here.' })));
+      return;
+    }
+    $('shelf').replaceChildren(...entries.map((entry) => {
+      const icon = entry.project.files.find((f) => f.kind === 'texture' && f.path.endsWith('/icon.png'));
+      const open = el('button', { className: 'btn small primary', type: 'button', textContent: 'Open' });
+      open.addEventListener('click', () => { openEntry(entry); go('create'); $('result').scrollIntoView({ block: 'start' }); });
+      const remove = el('button', { className: 'btn small danger', type: 'button', textContent: 'Delete' });
+      remove.addEventListener('click', () => {
+        if (remove.dataset.sure !== 'yes') { remove.dataset.sure = 'yes'; remove.textContent = 'Really delete?'; return; }
+        library.remove(entry.key);
+        if (state.entry?.key === entry.key) loadStart();
+        renderShelf();
+      });
+      return el('div', { className: 'panel mod-card' },
+        el('div', { className: 'top-row' }, el('div', { className: 'slot' }, textureCanvas(icon?.content ?? ART.logo)),
+          el('div', { style: 'min-width:0' }, el('h3', { textContent: entry.project.name }), el('span', { className: 'muted', textContent: new Date(entry.madeAt).toLocaleDateString() }))),
+        el('p', { textContent: entry.project.description }),
+        el('div', { className: 'pills' }, pill(`${entry.project.files.length} files`), entry.project.cheats ? pill('Single-player only', 'hot') : null),
+        el('div', { className: 'row' }, open, remove));
+    }));
+  }
+  async function importFile(file) {
     try {
-      const saved = JSON.parse(localStorage.getItem('shard:last') ?? 'null');
-      if (saved?.project?.id && Array.isArray(saved.project.files)) return saved;
-    } catch { /* ignore */ }
-    return null;
+      const data = JSON.parse(await file.text());
+      // The same path rules as a fresh reply, so a hand-edited file cannot smuggle anything in.
+      const saved = normalizeProject(data.project ?? data);
+      const entry = { key: `${saved.id}-${Date.now()}`, project: saved, build: null, checks: [], idea: '', madeAt: Date.now(), history: [] };
+      library.save(entry);
+      openEntry(entry);
+      go('create');
+    } catch {
+      showAlert('That file is not a Shard AI project. Look for shard-project.json inside a mod you downloaded.');
+      go('create');
+    }
+  }
+
+  // ---------- guide ----------
+  function renderGuide() {
+    const card = (title, ...body) => el('div', { className: 'panel pad' }, el('h2', { textContent: title }), ...body);
+    const list = (...items) => el('ul', {}, ...items.map((parts) => el('li', {}, ...[].concat(parts))));
+    const link = (text, href) => el('a', { href, target: '_blank', rel: 'noopener', textContent: text });
+    $('guide').replaceChildren(
+      card('1. Get the .jar', el('p', { textContent: 'The download is the whole mod project. A .jar is that project built into one file.' }), list(
+        ['With Java: install ', link(`JDK ${TARGET.java}`, 'https://adoptium.net'), ', unzip, and run ', el('code', { textContent: './gradlew build' }), ' in the folder (Windows: ', el('code', { textContent: 'gradlew.bat build' }), ').'],
+        ['Without Java: put the folder in a GitHub repository. The Actions tab builds it and offers the .jar as a download.'],
+        ['The first build downloads Minecraft and takes a few minutes.'])),
+      card('2. Install Fabric', list(
+        ['Run the ', link('Fabric installer', 'https://fabricmc.net/use/installer/'), ` and pick Minecraft ${TARGET.minecraft}.`],
+        ['Download ', link('Fabric API', 'https://modrinth.com/mod/fabric-api'), ' for the same version.'])),
+      card('3. Play', list(
+        ['Put your mod .jar and Fabric API in the ', el('code', { textContent: 'mods' }), ' folder inside ', el('code', { textContent: '.minecraft' }), '.'],
+        ['Start Minecraft with the Fabric profile.'],
+        ['Open the Overview and Recipes tabs of your mod to see how to find and craft everything.'])),
+    );
+    const faq = [
+      ['Why do I not get a .jar straight away?', 'Building a .jar needs Java and the Minecraft game files, which a web page cannot run. Shard AI checks and proofreads the code here instead. If you run Shard AI on your own computer (it is in the shard-ai folder of the project), it compiles the mod and fixes compile errors by itself.'],
+      ['What are single-player cheats?', 'Mods like flying, god mode or an ore finder for your own worlds. Shard AI builds a lock into every one of them: they turn off on multiplayer servers and when you open a world to LAN, and they cannot be installed on a server at all. Shard AI does not make cheats for playing against other people.'],
+      ['The mod does not compile. Now what?', 'Paste the error into "Change something" and ask Shard AI to fix it. Minecraft modding changes between versions and a web page cannot test-compile, so now and then a detail is off.'],
+      ['Which Minecraft version are the mods for?', `Minecraft ${TARGET.minecraft} with Fabric. They will not load on other versions or on Forge.`],
+      ['Where are my mods kept?', 'In this browser, under My mods. The project download also contains a shard-project.json that you can open here on any device.'],
+    ];
+    $('faq').replaceChildren(...faq.map(([question, answer]) => el('details', {}, el('summary', { textContent: question }), el('p', { textContent: answer }))));
+  }
+
+  // ---------- routing ----------
+  const ROUTES = ['create', 'mods', 'guide'];
+  function go(route) {
+    if (location.hash.slice(1) !== route) location.hash = route;
+    else showRoute();
+  }
+  function showRoute() {
+    const route = ROUTES.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'create';
+    for (const name of ROUTES) $(`route-${name}`).hidden = name !== route;
+    for (const tab of document.querySelectorAll('nav .tab')) {
+      if (tab.dataset.route === route) tab.setAttribute('aria-current', 'page');
+      else tab.removeAttribute('aria-current');
+    }
+    if (route === 'mods') renderShelf();
+  }
+
+  // ---------- background: slow crystal dust ----------
+  function sky() {
+    const canvas = $('sky');
+    const ctx = canvas.getContext('2d');
+    const colours = ['#43e2ec', '#b9a0ff', '#ffd369', '#2a6a78'];
+    let dust = [];
+    const resize = () => {
+      canvas.width = Math.ceil(innerWidth / 4);
+      canvas.height = Math.ceil(innerHeight / 4);
+      dust = Array.from({ length: Math.round((canvas.width * canvas.height) / 900) }, () => ({
+        x: Math.random() * canvas.width, y: Math.random() * canvas.height, v: 0.02 + Math.random() * 0.06, c: colours[Math.floor(Math.random() * colours.length)], p: Math.random() * 6.28,
+      }));
+    };
+    const draw = (time) => {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      for (const mote of dust) {
+        mote.y -= mote.v;
+        if (mote.y < -1) { mote.y = canvas.height + 1; mote.x = Math.random() * canvas.width; }
+        ctx.globalAlpha = 0.12 + 0.2 * (0.5 + 0.5 * Math.sin(time / 900 + mote.p));
+        ctx.fillStyle = mote.c;
+        ctx.fillRect(Math.round(mote.x), Math.round(mote.y), 1, 1);
+      }
+      if (!reducedMotion && !document.hidden) requestAnimationFrame(draw);
+    };
+    canvas.style.imageRendering = 'pixelated';
+    resize();
+    addEventListener('resize', resize);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && !reducedMotion) requestAnimationFrame(draw); });
+    draw(0);
   }
 
   // ---------- start ----------
@@ -644,61 +1436,65 @@ d = #d9fbff
     } catch { /* no local server */ }
     return { kind: 'none' };
   }
-
   function describeEnvironment() {
     const env = state.env;
-    const brain = $('chip-brain');
-    const compiler = $('chip-compiler');
+    const brain = $('pill-brain');
+    const compiler = $('pill-compiler');
     if (env.kind === 'local') {
       brain.textContent = env.status.key ? `Claude · ${env.status.model}` : 'No API key set';
-      brain.className = `chip ${env.status.key ? 'on' : 'off'}`;
+      brain.className = `pill ${env.status.key ? 'ok' : 'warn'}`;
       compiler.hidden = false;
-      compiler.textContent = env.status.java.ok ? `Compiles with Java ${env.status.java.version}` : `No JDK ${TARGET.java}: not compiled`;
-      compiler.className = `chip ${env.status.java.ok ? 'on' : 'off'}`;
+      compiler.textContent = env.status.java.ok ? `Compiles with Java ${env.status.java.version}` : `No JDK ${TARGET.java}`;
+      compiler.className = `pill ${env.status.java.ok ? 'ok' : 'warn'}`;
+      $('proof-wrap').hidden = env.status.java.ok;
       $('hint').textContent = env.status.key ? '' : 'Set ANTHROPIC_API_KEY and restart Shard AI to make mods.';
-      $('footer').textContent = `Mods are saved in ${env.status.modsDir}. Making a mod uses your Anthropic API key.`;
+      $('footer').textContent = `Compiled mods are saved in ${env.status.modsDir}. Making a mod uses your Anthropic API key.`;
     } else if (env.kind === 'claude') {
       brain.textContent = 'Runs on your Claude';
-      brain.className = 'chip on';
+      brain.className = 'pill ok';
       $('hint').textContent = 'The first time, Claude asks if this page may use your account.';
-      $('footer').textContent = 'Making a mod uses your own Claude usage. Mods are checked here but compiled on your computer or on GitHub.';
+      $('footer').textContent = 'Making a mod uses your own Claude usage. Mods are checked and proofread here, then compiled on your computer or on GitHub.';
     } else {
       brain.textContent = 'Not connected';
-      brain.className = 'chip off';
-      $('hint').textContent = 'Shard AI is not connected to Claude here. Start it with "npm start" in the shard-ai folder.';
-      $('footer').textContent = '';
+      brain.className = 'pill warn';
+      $('hint').textContent = 'Shard AI is not connected to Claude here. Open it inside Claude, or start it with "npm start" in the shard-ai folder.';
     }
     refreshButtons();
   }
+  function loadStart() {
+    const entries = library.all();
+    const current = entries.find((entry) => entry.key === store.get('shard:current', null)) ?? entries[0];
+    if (current) openEntry(current);
+    else openEntry({ key: 'example', project: applyReply(null, parseReply(EXAMPLE_REPLY)).project, build: null, checks: [], idea: '', madeAt: 0, history: [] }, true);
+  }
 
-  paint($('logo'), LOGO);
-  $('chip-target').textContent = `Minecraft ${TARGET.minecraft} · Fabric`;
-  $('ideas').replaceChildren(
-    ...IDEAS.map((idea) => {
-      const button = el('button', { className: 'idea', type: 'button', textContent: idea });
-      button.addEventListener('click', () => {
-        $('idea').value = idea;
-        $('idea').focus();
-      });
-      return button;
-    }),
-  );
+  paint($('logo'), ART.logo);
+  paint($('icon-normal'), ART.pick);
+  paint($('icon-cheat'), ART.skull);
+  $('pill-target').textContent = `Minecraft ${TARGET.minecraft} · Fabric`;
+  for (const tab of document.querySelectorAll('nav .tab')) tab.addEventListener('click', () => go(tab.dataset.route));
+  $('mode-normal').addEventListener('click', () => setCheats(false));
+  $('mode-cheat').addEventListener('click', () => setCheats(true));
   $('make').addEventListener('click', () => run('create'));
   $('revise').addEventListener('click', () => run('revise'));
   $('stop').addEventListener('click', () => state.controller?.abort());
+  $('ore').addEventListener('click', mine);
+  $('surprise').addEventListener('click', () => {
+    const all = Object.values(ideaSet()).flat();
+    $('idea').value = all[Math.floor(Math.random() * all.length)];
+  });
   $('idea').addEventListener('keydown', (event) => {
     if (event.key === 'Enter' && (event.metaKey || event.ctrlKey) && !$('make').disabled) run('create');
   });
+  $('import-btn').addEventListener('click', () => $('import-file').click());
+  $('import-file').addEventListener('change', (event) => { const file = event.target.files?.[0]; if (file) importFile(file); event.target.value = ''; });
+  addEventListener('hashchange', showRoute);
 
-  const saved = recall();
-  if (saved) {
-    Object.assign(state, { project: saved.project, build: saved.build ?? null, checks: saved.checks ?? [], example: false });
-    $('idea').value = saved.idea ?? '';
-  } else {
-    state.project = applyReply(null, parseReply(EXAMPLE_REPLY)).project;
-    $('idea').placeholder = `Describe it like you would to a friend. Example: ${EXAMPLE_IDEA}`;
-  }
-  renderResult();
+  setCheats(false);
+  renderGuide();
+  loadStart();
+  showRoute();
+  sky();
 
   state.env = await detect();
   describeEnvironment();

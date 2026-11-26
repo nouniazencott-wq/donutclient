@@ -10,6 +10,7 @@ import { EXAMPLE_REPLY } from '../core/example.js';
 import { parseReply } from '../core/format.js';
 import { applyReply } from '../core/project.js';
 import { buildProject, extractErrors, findJava } from '../server/build.js';
+import { CHEAT_REPLY } from './fixtures.js';
 
 const java = await findJava();
 const enabled = process.env.SHARD_TEST_BUILD === '1' && java.ok;
@@ -29,6 +30,18 @@ test('example mod compiles to a jar', { skip: enabled ? false : 'set SHARD_TEST_
     assert.equal(failed.ok, false);
     assert.match(failed.errors, /StormStaffItem\.java:\d+: error: cannot find symbol/);
     assert.ok(!failed.errors.includes(directory), 'paths are made relative');
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('cheat mod compiles together with its generated single-player lock', { skip: enabled ? false : 'set SHARD_TEST_BUILD=1 with a suitable JDK to run', timeout: 900_000 }, async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'shard-cheat-'));
+  try {
+    const { project } = applyReply(null, parseReply(CHEAT_REPLY), { cheats: true });
+    const result = await buildProject(project, directory);
+    assert.equal(result.ok, true, result.errors);
+    assert.equal(result.jarName, 'sky_walker-1.0.0.jar');
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

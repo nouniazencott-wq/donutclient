@@ -38,6 +38,10 @@ npm start
 
 Open <http://localhost:4747>, type an idea, press **Make my mod**.
 
+The same page also runs as a site inside Claude (published as an artifact),
+where it uses your Claude account instead of an API key. There it cannot
+compile, so it proofreads its own code instead and gives you the project.
+
 On Windows PowerShell, set the key with `$env:ANTHROPIC_API_KEY = "sk-ant-..."`.
 
 To get compiled `.jar` files, install [JDK 25](https://adoptium.net) as well
@@ -53,6 +57,10 @@ node bin/shard.js "a sword that shoots fireballs, 3 second cooldown"
 
 ```bash
 node bin/shard.js change fire_sword "make the fireballs bigger"
+```
+
+```bash
+node bin/shard.js --cheats "press F to fly in survival"
 ```
 
 Mods are written to `shard-ai/mods/<mod_id>/` (change with `--out <dir>`,
@@ -85,11 +93,33 @@ model, game rules, saved per-player data.
 Not possible from text alone: new sounds, new 3D mob models or animations,
 structures. For those it builds the closest thing that works and tells you.
 
-It will not make cheats for multiplayer servers (kill aura, x-ray, reach and
-the like), and it will not write mods that read your account session, open
-their own internet connections or run other programs. That last rule is also
-enforced in code: if such a call shows up in what the model wrote, Shard AI
-refuses to hand the mod over.
+It will not write mods that read your account session, open their own
+internet connections or run other programs. That rule is also enforced in
+code: if such a call shows up in what the model wrote, Shard AI refuses to
+hand the mod over.
+
+### Single-player cheats
+
+Cheating in your own world hurts nobody, so there is a **Single-player cheats**
+mode (the switch on the page, or `--cheats`): flying, god mode, one-hit kills,
+instant mining, an ore finder, seeing mobs through walls. Shard AI does not make
+cheats for playing against other people, and the mode is built so its mods
+cannot be used that way:
+
+- `fabric.mod.json` marks the mod client-only, so a dedicated server refuses
+  to load it (checked on a real 26.3 server).
+- Two lock classes, `SinglePlayerOnly` and `SinglePlayerOnlyClient`, are
+  generated into every cheat mod. They are true only inside your own
+  single-player world: false on servers you join and from the moment a world
+  is opened to LAN.
+- The model may not write or replace those classes, and the file check rejects
+  any cheat code that has handlers but never asks the lock.
+- With the mode off, a cheat request is declined with a pointer to the switch.
+  Typing the mode marker into the idea box does nothing.
+- Once a mod is a cheat mod it stays locked through every later change.
+
+Anything aimed at online play (getting around anti-cheat, packet tricks,
+duplication exploits) is declined in every mode.
 
 ## How it works
 
@@ -103,8 +133,10 @@ refuses to hand the mod over.
    valid JSON, packages match folders, client code is not in server code, every
    model points at a texture that exists, no APIs that were removed in 26.3.
    Problems go back to Claude to fix.
-3. **Compile.** With a JDK present, the project is built with Gradle. Compiler
-   errors go back to Claude, up to three rounds.
+3. **Compile, or proofread.** With a JDK present, the project is built with
+   Gradle and compiler errors go back to Claude, up to three rounds. Without
+   one (the site inside Claude, or no JDK installed), Claude re-reads its own
+   work against the reference once instead.
 4. **Hand over.** You get the `.jar`, the full project, and notes on how to
    find and use everything in game.
 
@@ -131,7 +163,7 @@ server/
   build.js       writes the project and runs Gradle
   server.js      local web app
 bin/shard.js     command line
-web/index.html   the app page
+web/index.html   the site: create, live waiting screen, recipes, pixel editor, my mods, guide
 test/            node --test
 ```
 

@@ -4,10 +4,11 @@ import { inflateSync } from 'node:zlib';
 import { EXAMPLE_REPLY } from '../core/example.js';
 import { parsePartialReply, parseReply, scanProgress, serializeProject } from '../core/format.js';
 import { encodePng, parseTexture, textureToPng } from '../core/png.js';
-import { analyze, applyReply, lint, sanitizeModId, sanitizePath } from '../core/project.js';
+import { analyze, applyReply, lint, normalizeProject, sanitizeModId, sanitizePath } from '../core/project.js';
 import { buildFiles } from '../core/scaffold.js';
 import { TARGET } from '../core/versions.js';
 import { crc32, createZip } from '../core/zip.js';
+import { CHEAT_REPLY } from './fixtures.js';
 
 const example = () => applyReply(null, parseReply(EXAMPLE_REPLY)).project;
 const withFile = (project, path, content, kind = 'text') => ({
@@ -69,7 +70,7 @@ test('paths: only source and resource files inside the project are accepted', ()
 test('example mod: parses, passes every check and scaffolds correctly', () => {
   const project = example();
   assert.equal(project.id, 'storm_crystal');
-  assert.deepEqual(lint(project), { errors: [], safety: [] });
+  assert.deepEqual(lint(project), { errors: [], safety: [], needsCheatMode: false });
   const info = analyze(project);
   assert.deepEqual(info.entrypoints.main, ['com.shard.stormcrystal.StormCrystal']);
   assert.deepEqual(info.entrypoints.client, ['com.shard.stormcrystal.StormCrystalClient']);
@@ -84,6 +85,9 @@ test('example mod: parses, passes every check and scaffolds correctly', () => {
   assert.match(files.get('gradle.properties').data, new RegExp(`minecraft_version=${TARGET.minecraft.replace('.', '\\.')}`));
   assert.ok(files.get('gradle/wrapper/gradle-wrapper.jar').data.length > 30_000);
   assert.ok(!files.has('src/main/resources/storm_crystal.mixins.json'), 'no mixin config without mixins');
+  assert.equal(mod.environment, '*');
+  assert.ok(![...files.keys()].some((path) => path.includes('SinglePlayerOnly')), 'no cheat lock in a normal mod');
+  assert.deepEqual(JSON.parse(files.get('shard-project.json').data).files, project.files, 'the zip can be reopened');
   // textures became real PNG files
   const png = files.get('src/main/resources/assets/storm_crystal/textures/item/storm_shard.png').data;
   assert.deepEqual([...png.subarray(0, 8)], [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
@@ -204,4 +208,49 @@ test('zip: readable archive with correct sizes, crc and unix modes', () => {
   assert.equal(entries[1].mode & 0o777, 0o644);
   assert.equal(entries[0].text, '#!/bin/sh\n');
   assert.equal(crc32(new TextEncoder().encode('123456789')), 0xcbf43926);
+});
+
+test('cheat mods: lock classes are generated and the mod cannot load on a server', () => {
+  const { project } = applyReply(null, parseReply(CHEAT_REPLY), { cheats: true });
+  assert.equal(project.cheats, true);
+  assert.deepEqual(lint(project), { errors: [], safety: [], needsCheatMode: false });
+  const files = new Map(buildFiles(project).map((f) => [f.path, f]));
+  assert.equal(JSON.parse(files.get('src/main/resources/fabric.mod.json').data).environment, 'client');
+  const lock = files.get('src/main/java/com/shard/skywalker/SinglePlayerOnly.java').data;
+  assert.match(lock, /package com\.shard\.skywalker;/);
+  assert.match(lock, /!server\.isDedicatedServer\(\) && server\.isSingleplayer\(\) && !server\.isPublished\(\)/);
+  assert.match(files.get('src/client/java/com/shard/skywalker/SinglePlayerOnlyClient.java').data, /hasSingleplayerServer\(\) && server != null && !server\.isPublished\(\)/);
+  assert.match(files.get('README.md').data, /Single-player only/);
+  // the flag survives saving and reopening, and a later change cannot drop it
+  assert.equal(normalizeProject(JSON.parse(files.get('shard-project.json').data)).cheats, true);
+  assert.equal(applyReply(project, parseReply('@@@ NOTES\nx\n@@@ END')).project.cheats, true);
+});
+
+test('cheat mods: code that skips the lock is caught, and the lock cannot be replaced', () => {
+  const { project } = applyReply(null, parseReply(CHEAT_REPLY), { cheats: true });
+  const client = 'src/client/java/com/shard/skywalker/SkyWalkerClient.java';
+  const unlocked = project.files.find((f) => f.path === client).content.replace(/SinglePlayerOnlyClient\.allowed\(\)/g, 'true');
+  const report = lint(withFile(project, client, unlocked));
+  assert.ok(report.errors.some((e) => e.startsWith(client) && e.includes('single-player lock')));
+
+  const none = { ...project, files: project.files.map((f) => ({ ...f, content: f.content.replace(/SinglePlayerOnly(Client)?\.allowed\([^)]*\)/g, 'true') })) };
+  assert.ok(lint(none).errors.some((e) => e.includes('nothing calls SinglePlayerOnly.allowed')));
+
+  // the model may not write its own (weaker) lock class
+  assert.equal(sanitizePath('src/main/java/com/shard/skywalker/SinglePlayerOnly.java'), null);
+  assert.equal(sanitizePath('src/client/java/com/shard/skywalker/SinglePlayerOnlyClient.java'), null);
+
+  // the same code outside cheat mode is not "fixed" by removing the lock: it is stopped
+  const normal = applyReply(null, parseReply(CHEAT_REPLY)).project;
+  assert.equal(normal.cheats, false);
+  assert.equal(lint(normal).needsCheatMode, true);
+});
+
+test('projects from outside are re-checked like a fresh reply', () => {
+  const good = normalizeProject({ id: 'My Mod', name: 'My Mod', files: [{ path: 'src/main/java/a/B.java', content: 'package a;\nclass B {}\n' }, { path: '../../evil.sh', content: 'x' }, { path: 'build.gradle', content: 'x' }] });
+  assert.equal(good.id, 'my_mod');
+  assert.deepEqual(good.files.map((f) => f.path), ['src/main/java/a/B.java']);
+  for (const bad of [null, {}, { files: 'x' }, { id: 'a', files: [{ path: '../x', content: '' }] }]) {
+    assert.throws(() => normalizeProject(bad), (error) => error.code === 'bad_project');
+  }
 });
