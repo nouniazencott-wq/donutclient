@@ -7,7 +7,7 @@ import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildJar, jarName } from '../core/jar.js';
 import { buildFiles } from '../core/scaffold.js';
-import { TARGET } from '../core/versions.js';
+import { JAVA_TARGET as TARGET, minecraftOf, normalizeMinecraft } from '../core/versions.js';
 
 function run(command, args, options = {}) {
   return new Promise((resolvePromise) => {
@@ -159,11 +159,14 @@ export async function buildProject(project, directory, { onProgress, signal } = 
 }
 
 export const SAVE_FILE = 'shard-project.json';
-const VENDORED_FABRIC_API = join(dirname(fileURLToPath(import.meta.url)), '..', 'vendor', 'fabric-api.b64.txt');
+const VENDOR = join(dirname(fileURLToPath(import.meta.url)), '..', 'vendor');
 
-/** Fabric API bytes for bundling into instant mods, or null if scripts/make-vendor.mjs has not been run. */
-export async function vendoredFabricApi() {
-  const text = await readFile(VENDORED_FABRIC_API, 'utf8').catch(() => null);
+/** Where the copy of Fabric API for one Minecraft version is kept (scripts/make-vendor.mjs). */
+export const vendoredFabricApiPath = (minecraft) => join(VENDOR, `fabric-api-${normalizeMinecraft(minecraft)}.b64.txt`);
+
+/** Fabric API bytes for bundling into instant mods of one Minecraft version, or null if scripts/make-vendor.mjs has not been run. */
+export async function vendoredFabricApi(minecraft) {
+  const text = await readFile(vendoredFabricApiPath(minecraft), 'utf8').catch(() => null);
   return text ? new Uint8Array(Buffer.from(text, 'base64')) : null;
 }
 
@@ -176,7 +179,11 @@ export async function saveResult(result, directory) {
   const project = result.project;
   await mkdir(directory, { recursive: true });
   if (project.kind === 'instant') {
-    const fabricApi = await vendoredFabricApi();
+    const fabricApi = await vendoredFabricApi(minecraftOf(project));
+    // One jar per folder: a mod rebuilt for another Minecraft version replaces the old jar.
+    for (const name of await readdir(directory)) {
+      if (name.startsWith(`${project.id}-`) && name.endsWith('.jar')) await rm(join(directory, name), { force: true });
+    }
     await writeFile(join(directory, jarName(project)), buildJar(project, { fabricApi }));
     await writeFile(join(directory, 'mod.json'), project.files.find((file) => file.path === 'mod.json')?.content ?? '');
     result.build = { ...result.build, bundlesFabricApi: Boolean(fabricApi) };

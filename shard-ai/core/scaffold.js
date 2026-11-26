@@ -4,7 +4,7 @@
 
 import { textureToPng } from './png.js';
 import { analyze } from './project.js';
-import { TARGET } from './versions.js';
+import { JAVA_TARGET as TARGET } from './versions.js';
 import { GRADLEW, GRADLEW_BAT, wrapperJarBytes } from './wrapper.js';
 
 const json = (value) => JSON.stringify(value, null, 2) + '\n';

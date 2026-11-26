@@ -1,9 +1,10 @@
 // The Shard engine: one pre-compiled Fabric mod that reads a mod description
 // (shard_mod.json) and turns it into items, blocks, mobs, commands and so on.
 //
-// It is compiled here once. `node ../scripts/make-engine.mjs` then copies the
-// class files into ../core/engine-classes.js, and Shard AI packs them into
-// every instant .jar it makes (renaming the package per mod).
+// It is compiled once per Minecraft version (-Pminecraft_version=26.2).
+// `node ../scripts/make-engine.mjs --build` does that for every version and
+// copies the class files into ../core/engine-classes.js; Shard AI packs them
+// into every instant .jar it makes (renaming the package per mod).
 plugins {
     id 'net.fabricmc.fabric-loom' version "${loom_version}"
 }
@@ -11,12 +12,32 @@ plugins {
 version = '1'
 group = 'shardmods'
 
+// Keep in step with ../core/versions.js
+def FABRIC_API = ['26.3': '0.167.0+26.3', '26.2': '0.161.0+26.2']
+def mc = project.minecraft_version
+if (!FABRIC_API.containsKey(mc)) throw new GradleException("The engine is not set up for Minecraft ${mc}. Known: ${FABRIC_API.keySet()}")
+
+// One build folder per Minecraft version, so they can be built side by side.
+layout.buildDirectory = file("build/${mc}")
+
+// The same source builds for every version; what differs lives in compat/<version>.
+sourceSets {
+    main { java { srcDir "compat/${mc}/main/java" } }
+}
+
 base {
     archivesName = 'shard-engine'
 }
 
 loom {
     splitEnvironmentSourceSets()
+}
+
+sourceSets {
+    client { java { srcDir "compat/${mc}/client/java" } }
+}
+
+loom {
 
     mods {
         "shard_dev" {
@@ -29,7 +50,12 @@ loom {
 dependencies {
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
     implementation "net.fabricmc:fabric-loader:${project.loader_version}"
-    implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${FABRIC_API[mc]}"
+}
+
+processResources {
+    inputs.property 'minecraft', mc
+    filesMatching('fabric.mod.json') { expand minecraft: mc }
 }
 
 tasks.withType(JavaCompile).configureEach {

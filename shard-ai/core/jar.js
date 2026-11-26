@@ -3,10 +3,10 @@
 // package), the mod description, and every generated resource and texture.
 
 import { deriveResources, parseDefinition } from './definition.js';
-import { ENGINE_CLASSES, ENGINE_PACKAGE } from './engine-classes.js';
+import { ENGINE_CLASSES, ENGINE_PACKAGE, ENGINE_VERSION_CLASSES } from './engine-classes.js';
 import { textureToPng } from './png.js';
 import { ShardError } from './project.js';
-import { TARGET } from './versions.js';
+import { targetFor } from './versions.js';
 import { createZip } from './zip.js';
 
 const encoder = new TextEncoder();
@@ -73,7 +73,15 @@ export function relocateClass(bytes, replacements) {
   return out;
 }
 
-export const jarName = (project) => `${project.id}-1.0.0.jar`;
+/** The file name says which Minecraft the jar is for: a jar only loads on the version it was built for. */
+export const jarName = (project) => `${project.id}-1.0.0-mc${targetFor(project).minecraft}.jar`;
+
+/** The compiled engine for one Minecraft version: the shared classes plus that version's own. */
+export function engineClasses(minecraft) {
+  const own = ENGINE_VERSION_CLASSES[minecraft];
+  if (!own) throw new ShardError('bad_project', `Shard AI has no engine for Minecraft ${minecraft}.`);
+  return [...ENGINE_CLASSES, ...own];
+}
 
 function definitionOf(project) {
   const file = project.files.find((entry) => entry.path === 'mod.json');
@@ -97,10 +105,13 @@ export function jarResources(project) {
 
 /**
  * Every entry of the finished jar.
- * @param {object} project   an instant project
- * @param {{fabricApi?: Uint8Array}} [options]  bundle Fabric API inside the jar
+ * @param {object} project   an instant project; project.minecraft picks the version it is built for
+ * @param {{fabricApi?: Uint8Array}} [options]  bundle Fabric API inside the jar. It must be the
+ *        Fabric API build for the project's Minecraft version (versions.js).
  */
 export function jarEntries(project, { fabricApi = null } = {}) {
+  const version = targetFor(project);
+  const nested = `META-INF/jars/fabric-api-${version.fabricApi}.jar`;
   const target = `shardmods/${project.id}`;
   const replacements = [
     [ENGINE_PACKAGE, target],
@@ -110,14 +121,14 @@ export function jarEntries(project, { fabricApi = null } = {}) {
   for (const file of jarResources(project)) {
     if (file.path === 'fabric.mod.json' && fabricApi) {
       const mod = JSON.parse(file.data);
-      mod.jars = [{ file: `META-INF/jars/fabric-api-${TARGET.fabricApi}.jar` }];
+      mod.jars = [{ file: nested }];
       entries.push({ path: file.path, data: JSON.stringify(mod, null, 2) + '\n' });
     } else {
       entries.push(file);
     }
   }
-  if (fabricApi) entries.push({ path: `META-INF/jars/fabric-api-${TARGET.fabricApi}.jar`, data: fabricApi });
-  for (const compiled of ENGINE_CLASSES) {
+  if (fabricApi) entries.push({ path: nested, data: fabricApi });
+  for (const compiled of engineClasses(version.minecraft)) {
     entries.push({ path: compiled.path.replace(ENGINE_PACKAGE, target), data: relocateClass(fromBase64(compiled.data), replacements) });
   }
   return entries;
@@ -140,8 +151,9 @@ ${project.description}
 ${lock}
 HOW TO PLAY
 
-1. You need Minecraft ${TARGET.minecraft} with Fabric Loader installed
-   (the Fabric profile in your launcher).
+1. You need Minecraft ${targetFor(project).minecraft} with Fabric Loader installed
+   (the Fabric profile in your launcher). This jar only works on that
+   Minecraft version.
 2. Put ${name} into your "mods" folder:
      Windows:  %appdata%\\.minecraft\\mods
      Mac:      ~/Library/Application Support/minecraft/mods

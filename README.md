@@ -6,8 +6,9 @@ per-module keybinds, and a zoom. Built to be extended one module at a time.
 ## Shard AI
 
 This repository also contains **Shard AI** in [`shard-ai/`](shard-ai/): an AI
-that makes Minecraft mods. You describe a mod in plain words and it writes the
-complete Fabric project (code, recipes, textures) and compiles it to a `.jar`.
+that makes Minecraft mods. You describe a mod in plain words and it hands you
+a finished `.jar` (items, blocks, mobs, recipes, textures) for Minecraft 26.3 or
+26.2, with no Java to install.
 See [`shard-ai/README.md`](shard-ai/README.md) to run it.
 
 ## Requirements

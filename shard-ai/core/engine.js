@@ -14,6 +14,7 @@ import { parsePartialReply, parseReply } from './format.js';
 import { applyReply, lint, normalizeProject, ShardError } from './project.js';
 import { jarName } from './jar.js';
 import { continuePrompt, createPrompt, fixPrompt, proofreadPrompt, revisePrompt, systemPromptFor } from './prompt.js';
+import { minecraftOf } from './versions.js';
 
 const MAX_CONTINUATIONS = 2;
 const MAX_CHECK_ROUNDS = 2;
@@ -49,9 +50,9 @@ function progressReporter(onEvent, phase) {
   };
 }
 
-async function askModel({ ask, kind, user, onEvent, signal, phase }) {
+async function askModel({ ask, kind, minecraft, user, onEvent, signal, phase }) {
   const report = progressReporter(onEvent, phase);
-  const reply = await ask({ system: systemPromptFor(kind), user, onText: (text) => report(text), signal });
+  const reply = await ask({ system: systemPromptFor(kind, minecraft), user, onText: (text) => report(text), signal });
   if (signal?.aborted) throw new ShardError('cancelled', 'Stopped.');
   report(reply.text, true);
   return reply;
@@ -75,8 +76,10 @@ function mergeReply(project, reply, onEvent, options) {
  * @param {boolean} [options.proofread] have the model re-read its work when no compiler is available
  * @param {'instant'|'java'} [options.kind] instant: a described mod that becomes a .jar with no compiler (default);
  *                                         java: a full source project. A change keeps the kind the mod already has.
+ * @param {string} [options.minecraft] the Minecraft version an instant mod is built for (see versions.js).
+ *                                     A change keeps the version the mod already has.
  */
-export async function runShard({ mode, request, project = null, cheats = false, proofread = false, kind = 'instant', ask, build = null, onEvent = () => {}, signal }) {
+export async function runShard({ mode, request, project = null, cheats = false, proofread = false, kind = 'instant', minecraft, ask, build = null, onEvent = () => {}, signal }) {
   const text = String(request ?? '').trim();
   if (!text) throw new ShardError('empty', mode === 'revise' ? 'Say what you want to change.' : 'Describe the mod you want.');
   if (text.length > MAX_IDEA_LENGTH) throw new ShardError('too_long', `Keep it under ${MAX_IDEA_LENGTH} characters.`);
@@ -86,7 +89,8 @@ export async function runShard({ mode, request, project = null, cheats = false, 
   const base = mode === 'revise' ? { ...normalizeProject(project), cheats: cheatMode } : null;
   const modKind = base ? base.kind : kind === 'java' ? 'java' : 'instant';
   const instant = modKind === 'instant';
-  const mergeOptions = { cheats: cheatMode, kind: modKind };
+  const version = minecraftOf(base ?? { kind: modKind, minecraft });
+  const mergeOptions = { cheats: cheatMode, kind: modKind, minecraft: version };
   // An instant mod needs no compiler and no proofreading: its description is checked completely.
   if (instant) build = null;
 
@@ -95,6 +99,7 @@ export async function runShard({ mode, request, project = null, cheats = false, 
   let reply = await askModel({
     ask,
     kind: modKind,
+    minecraft: version,
     user: mode === 'revise' ? revisePrompt(base, text) : createPrompt(text, { cheats: cheatMode }),
     onEvent,
     signal,
@@ -109,13 +114,13 @@ export async function runShard({ mode, request, project = null, cheats = false, 
   // 2. Finish a reply that hit the length limit
   for (let round = 0; reply.truncated && !merged.complete && round < MAX_CONTINUATIONS; round++) {
     onEvent({ type: 'step', step: 'write', message: 'Big mod: writing the rest of the files' });
-    reply = await askModel({ ask, kind: modKind, user: continuePrompt(text, current, merged.dropped), onEvent, signal, phase: 'write' });
+    reply = await askModel({ ask, kind: modKind, minecraft: version, user: continuePrompt(text, current, merged.dropped), onEvent, signal, phase: 'write' });
     merged = mergeReply(current, reply, onEvent, mergeOptions);
     current = merged.project;
   }
 
   const send = async (user, phase) => {
-    const fixReply = await askModel({ ask, kind: modKind, user, onEvent, signal, phase });
+    const fixReply = await askModel({ ask, kind: modKind, minecraft: version, user, onEvent, signal, phase });
     const fixed = mergeReply(current, fixReply, onEvent, mergeOptions);
     current = fixed.project;
     return fixed.changed.length > 0;

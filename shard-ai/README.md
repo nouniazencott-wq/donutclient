@@ -1,15 +1,15 @@
 # Shard AI
 
 Describe a Minecraft mod in plain words. Shard AI designs it, draws the
-pixel-art textures and hands you a finished `.jar` for **Minecraft 26.3**
-(Fabric). No Java to install, nothing to compile.
+pixel-art textures and hands you a finished `.jar` for **Minecraft 26.3 or
+26.2** (Fabric). No Java to install, nothing to compile.
 
 ```
 "A storm crystal ore that drops storm shards, and a storm staff
  crafted from them that calls lightning where I look."
                          │
                          ▼
-   storm_crystal-1.0.0.jar   ← drop it in your mods folder
+   storm_crystal-1.0.0-mc26.3.jar   ← drop it in your mods folder
 ```
 
 ## How a web page can make a .jar
@@ -24,11 +24,25 @@ browser or in Node:
    Anything the engine does not know is sent back to the AI to fix.
 2. Every resource file a mod needs (names, models, loot tables, tags, recipes,
    ore generation) is generated from the description, from templates that were
-   verified on a real server. The AI never writes those formats.
+   verified on a real server of each Minecraft version. The AI never writes
+   those formats.
 3. The engine's class files are renamed into the mod's own package
    (`shardmods.<mod id>`), so several Shard AI mods can be installed together.
 4. Everything is zipped into the `.jar` ([`core/jar.js`](core/jar.js)).
    Fabric API can be placed inside the jar too, so the player needs nothing else.
+
+### Minecraft versions
+
+Pick **26.3** or **26.2** before making a mod (the switch on the page, or
+`--mc 26.2`). A `.jar` only loads on the version it was made for; the file name
+says which (`...-mc26.2.jar`).
+
+The description of a mod is the same for both versions, so a finished mod can be
+packed again for the other one without asking the AI: use the "For Minecraft"
+switch next to the download button, or `shard rebuild`. What differs is handled
+by Shard AI: the engine is compiled once per version (they differ in two small
+classes), 26.2 uses older file formats for loot tables and ore generation, and
+each version has its own Fabric API build.
 
 At game start the engine reads `shard_mod.json` from its own jar and creates
 the mod from it.
@@ -80,15 +94,30 @@ node bin/shard.js change fire_sword "make the fireballs bigger"
 node bin/shard.js --cheats "press F to fly in survival"
 ```
 
+```bash
+node bin/shard.js --mc 26.2 "a ruby ore with ruby tools"
+```
+
+```bash
+node bin/shard.js rebuild fire_sword --mc 26.2
+```
+
+`--mc` picks the Minecraft version (26.3 if you leave it out). `rebuild` packs a
+mod you already made for another version; it needs no API key.
+
 The `.jar` is written to `shard-ai/mods/<mod_id>/` (change with `--out <dir>`).
 
 ### Playing a mod
 
-1. Install [Fabric Loader](https://fabricmc.net/use/installer/) for Minecraft
-   26.3. This is needed once; Minecraft cannot load any mod without a loader.
+1. Install [Fabric Loader](https://fabricmc.net/use/installer/) for the
+   Minecraft version the mod was made for. This is needed once per version;
+   Minecraft cannot load any mod without a loader.
 2. Put the `.jar` in `.minecraft/mods`. If Fabric API was not put inside the
    jar, add [Fabric API](https://modrinth.com/mod/fabric-api) next to it.
 3. Start the game with the Fabric profile.
+
+If the game says the mod is incompatible, the `.jar` was made for the other
+Minecraft version: rebuild it for yours.
 
 ### Settings
 
@@ -122,8 +151,9 @@ structures, new dimensions.
 ### Java source mode
 
 Tick "Give me Java source code instead" (or pass `--java`) to get a full
-Fabric source project instead of a jar. It can do anything Java can, but it has
-to be compiled: Shard AI does that itself when JDK 25 is installed (and fixes
+Fabric source project instead of a jar. Source projects are written for
+Minecraft 26.3 only, because the modding reference the AI works from was checked
+against that version. It can do anything Java can, but it has to be compiled: Shard AI does that itself when JDK 25 is installed (and fixes
 its own compile errors); otherwise it proofreads the code and you build it with
 `./gradlew build` or the included GitHub workflow.
 
@@ -136,7 +166,7 @@ cheats for playing against other people, and the mode is built so its mods
 cannot be used that way:
 
 - The mod is marked client-only, so a dedicated server refuses to load it
-  (checked on a real 26.3 server).
+  (checked on real 26.3 and 26.2 servers).
 - The engine carries a lock. In a cheat mod, nothing at all runs unless the
   game is the player's own single-player world: not on servers they join, and
   not once a world is opened to LAN.
@@ -158,7 +188,7 @@ core/                 runs in both Node and the browser, no dependencies
   prompt-instant.js   instructions for instant mods: the mod.json reference
   definition.js       checks mod.json and generates every resource from it
   jar.js              renames the engine classes and packs the .jar
-  engine-classes.js   GENERATED: the compiled engine, as base64
+  engine-classes.js   GENERATED: the compiled engine for every version, as base64
   example-instant.js  the worked example mod (also a test fixture)
   prompt.js, knowledge.js, example.js, scaffold.js, wrapper.js
                       Java source mode: instructions, the verified 26.3
@@ -166,8 +196,9 @@ core/                 runs in both Node and the browser, no dependencies
   format.js           the reply format and its parser
   project.js          project model, path rules, static checks
   png.js, zip.js      text pixel grid → PNG, files → zip
-  versions.js         the Minecraft / Fabric / Gradle versions targeted
+  versions.js         the Minecraft versions built for, and the toolchain of each
 engine/               the engine's Java source (a Fabric mod, built with Gradle)
+  compat/<version>/   the two small classes that differ per Minecraft version
 server/               Claude API call, Gradle runner, local web app
 bin/shard.js          command line
 web/index.html        the site: create, waiting screen, recipes, pixel editor, my mods, guide
@@ -189,42 +220,53 @@ SHARD_TEST_BUILD=1 npm test
 
 ## Working on the engine
 
-The engine is compiled once and shipped as class files, so changing it needs
-JDK 25:
+The engine is compiled once per Minecraft version and shipped as class files,
+so changing it needs JDK 25:
 
 ```bash
-cd engine && ./gradlew compileJava compileClientJava
-```
-
-```bash
-node scripts/make-engine.mjs
+node scripts/make-engine.mjs --build
 ```
 
 ```bash
 node scripts/make-vendor.mjs
 ```
 
-The first packs the classes into `core/engine-classes.js`. The second copies
-Fabric API (Apache-2.0) into `vendor/` so it can be placed inside jars; that
-folder is not committed.
+The first compiles the engine for every version in `core/versions.js` and packs
+the classes into `core/engine-classes.js`. Classes that come out identical for
+all versions are stored once. The second copies each version's Fabric API
+(Apache-2.0) into `vendor/` so it can be placed inside jars; that folder is not
+committed.
+
+The engine source is shared. Where the versions differ (so far: how a velocity
+change is sent to players, and the name of the keyboard input type), the code
+calls `Compat` / `ClientCompat`, and each version has its own copy of those two
+classes in `engine/compat/<version>/`.
 
 The engine, the checker (`core/definition.js`) and the AI's reference
 (`core/prompt-instant.js`) must agree on every section, field, action and
 condition. `test/fixtures.js` has a mod that uses all of them. To check the
 engine for real, build that mod's jar, put it in the `mods` folder of a Fabric
-server, and start the server with `-Dshard.selftest=1`: the engine runs every
-action list once with a stand-in player and logs
-`[shard-selftest] ... N action lists run, 0 problems`.
+server of that Minecraft version, and start the server with
+`-Dshard.selftest=1`: the engine runs every action list once with a stand-in
+player and logs `[shard-selftest] ... N action lists run, 0 problems`.
 
-## Moving to a newer Minecraft version
+## Adding a Minecraft version
 
-1. Update the numbers in [`core/versions.js`](core/versions.js) and
-   `engine/gradle.properties` from <https://fabricmc.net/develop>.
-2. Rebuild the engine (above) and fix what the compiler reports; rerun the
-   self-test on a server of that version.
-3. For Java source mode: run `SHARD_TEST_BUILD=1 npm test` and update
-   `core/example.js`, `core/knowledge.js` and the removed-API list in
-   `core/project.js` where the API moved.
-4. If the Gradle version changed, regenerate the wrapper:
+1. Add the version to `TARGETS` in [`core/versions.js`](core/versions.js) and to
+   the `FABRIC_API` map in `engine/build.gradle`, with numbers from
+   <https://fabricmc.net/develop>.
+2. Copy the newest folder in `engine/compat/` to `engine/compat/<version>/`, run
+   `node scripts/make-engine.mjs --build` and fix what the compiler reports.
+   Keep version differences inside the compat classes.
+3. Compare that version's own data files with the templates in
+   [`core/definition.js`](core/definition.js) (loot tables, recipes, tags, ore
+   features, item models) and add an entry to `DATA_FORMATS` there.
+4. Run `node scripts/make-vendor.mjs`, then the self-test above on a server of
+   that version, and check that drops, ores and recipes load.
+5. To move Java source mode to it as well, set `JAVA_MINECRAFT`, run
+   `SHARD_TEST_BUILD=1 npm test`, and update `core/example.js`,
+   `core/knowledge.js` and the removed-API list in `core/project.js` where the
+   API moved.
+6. If the Gradle version changed, regenerate the wrapper:
    `gradle wrapper --gradle-version <version>` in an empty folder, then
    `node scripts/make-wrapper.mjs <that folder>`.

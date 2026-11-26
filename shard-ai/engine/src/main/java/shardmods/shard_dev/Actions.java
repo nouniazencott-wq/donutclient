@@ -528,7 +528,7 @@ final class Actions {
                 double forward = num(a, "forward", 0);
                 Vec3 motion = new Vec3(look.x * forward, num(a, "up", 0) + look.y * forward * (bool(a, "follow_look", false) ? 1 : 0), look.z * forward);
                 entity.setDeltaMovement(bool(a, "add", false) ? entity.getDeltaMovement().add(motion) : motion);
-                entity.syncVelocity = true;
+                Compat.syncVelocity(entity);
                 entity.resetFallDistance();
             }
             case "give" -> {

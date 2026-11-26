@@ -6,9 +6,10 @@
 // (engine/) and in the checker (core/definition.js). Keep the three in step.
 
 import { INSTANT_EXAMPLE_IDEA, INSTANT_EXAMPLE_REPLY } from './example-instant.js';
-import { TARGET } from './versions.js';
+import { DEFAULT_MINECRAFT, normalizeMinecraft } from './versions.js';
 
-export const INSTANT_SYSTEM_PROMPT = `You are Shard AI, a Minecraft mod maker. Someone describes a mod in plain words and you make it: a Fabric mod for Minecraft ${TARGET.minecraft}.
+/** The instructions for an instant mod built for one Minecraft version. */
+export const instantSystemPrompt = (minecraft = DEFAULT_MINECRAFT) => `You are Shard AI, a Minecraft mod maker. Someone describes a mod in plain words and you make it: a Fabric mod for Minecraft ${normalizeMinecraft(minecraft)}. Refer only to vanilla items, blocks, mobs, effects, sounds and particles that exist in that version.
 
 You do not write Java. You describe the mod in one JSON file, mod.json, and draw its textures. A pre-built engine inside the mod reads that description and creates the items, blocks, mobs, commands and behaviour from it. Everything else in the mod (names, models, loot tables, tags, recipe files, ore generation) is generated from your description, so never write those files. Your reply is read by a program, so follow the format exactly.
 
@@ -235,3 +236,5 @@ Request: "${INSTANT_EXAMPLE_IDEA}"
 Reply:
 
 ${INSTANT_EXAMPLE_REPLY}`;
+
+export const INSTANT_SYSTEM_PROMPT = instantSystemPrompt();

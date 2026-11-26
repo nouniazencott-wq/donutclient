@@ -2,10 +2,12 @@
 // compiler. A project is plain JSON so it can travel between the server and
 // the browser:
 //
-//   { id, name, description, notes, files: [{ path, kind: 'text'|'texture', content }] }
+//   { id, name, description, notes, cheats, kind: 'instant'|'java', minecraft: '26.3',
+//     files: [{ path, kind: 'text'|'texture', content }] }
 
 import { lintInstant } from './definition.js';
 import { textureToPng } from './png.js';
+import { minecraftOf } from './versions.js';
 
 const ROOTS = ['src/main/java/', 'src/client/java/', 'src/main/resources/', 'src/client/resources/'];
 const TEXT_EXTENSIONS = new Set(['java', 'json', 'mcmeta', 'txt']);
@@ -67,7 +69,7 @@ export function sanitizePath(raw, kind = 'text', projectKind = 'java') {
  * Merge a parsed reply into a project (or start a new one).
  * Returns {project, warnings, changed}.
  */
-export function applyReply(previous, parsed, { cheats = false, kind = 'java' } = {}) {
+export function applyReply(previous, parsed, { cheats = false, kind = 'java', minecraft } = {}) {
   const projectKind = previous?.kind ?? (kind === 'instant' ? 'instant' : 'java');
   const warnings = [];
   const changed = [];
@@ -104,6 +106,8 @@ export function applyReply(previous, parsed, { cheats = false, kind = 'java' } =
     // Once a cheat mod, always a cheat mod: the lock never comes off in a later change.
     cheats: Boolean(previous?.cheats || cheats),
     kind: projectKind,
+    // The Minecraft version the mod is built for. Java source is always written for one version.
+    minecraft: minecraftOf({ kind: projectKind, minecraft: minecraft ?? previous?.minecraft }),
     files: [...files.values()].sort((a, b) => a.path.localeCompare(b.path)),
   };
   return { project, warnings, changed };
@@ -121,7 +125,7 @@ export function normalizeProject(raw) {
   const { project } = applyReply(
     null,
     { meta: { id: raw.id, name: raw.name, description: raw.description }, files, deletes: [], notes: typeof raw.notes === 'string' ? raw.notes : '' },
-    { cheats: Boolean(raw.cheats), kind: raw.kind === 'instant' ? 'instant' : 'java' },
+    { cheats: Boolean(raw.cheats), kind: raw.kind === 'instant' ? 'instant' : 'java', minecraft: raw.minecraft },
   );
   if (!project.files.length) throw new ShardError('bad_project', 'That project has no files Shard AI can use.');
   return project;

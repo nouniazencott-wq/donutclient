@@ -8,7 +8,7 @@
 //
 // Keep this text free of backticks so it stays a single raw template string.
 
-import { TARGET } from './versions.js';
+import { JAVA_TARGET as TARGET } from './versions.js';
 
 export const KNOWLEDGE = String.raw`# Modding reference: Minecraft ${TARGET.minecraft}, Fabric Loader ${TARGET.loader}, Fabric API ${TARGET.fabricApi}, Java ${TARGET.java}
 

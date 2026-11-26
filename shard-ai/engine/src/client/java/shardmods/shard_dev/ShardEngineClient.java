@@ -92,7 +92,7 @@ public final class ShardEngineClient implements ClientModInitializer {
             for (JsonElement element : keys) {
                 JsonObject key = element.getAsJsonObject();
                 KEYS.add(KeyMappingHelper.registerKeyMapping(new KeyMapping(
-                        "key." + ShardEngine.MOD_ID + "." + str(key, "id", "key"), InputConstants.Type.KEYBOARD, keyCode(str(key, "key", "")), category)));
+                        "key." + ShardEngine.MOD_ID + "." + str(key, "id", "key"), ClientCompat.KEYBOARD, keyCode(str(key, "key", "")), category)));
             }
             ClientTickEvents.END_CLIENT_TICK.register(client -> {
                 for (int i = 0; i < KEYS.size(); i++) {

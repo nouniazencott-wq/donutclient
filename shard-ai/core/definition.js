@@ -7,7 +7,7 @@
 // cannot get those formats wrong. The description itself is carried out in the
 // game by the pre-compiled engine in engine/ - keep the two in step.
 
-import { TARGET } from './versions.js';
+import { targetFor } from './versions.js';
 
 export const DEFINITION_FORMAT = 1;
 
@@ -264,6 +264,36 @@ export function validateDefinition(def, { cheats = false, texturePaths = new Set
 // ---- resources generated from the description ---------------------------------------------
 
 const json = (value) => JSON.stringify(value, null, 2) + '\n';
+
+// Data file formats that differ between the Minecraft versions in versions.js.
+// Each was read out of that version's own game files and loaded on a real server.
+//
+// Loot tables: a step that changes a drop is [type, fields].
+//   26.3   "modifier": [{ "type": ... }],  "condition": { "type": ... }
+//   26.2   "functions": [{ "function": ... }],  "conditions": [{ "condition": ... }]
+// Ore features: 26.3 keeps them in worldgen/feature with the settings at the top
+// level; 26.2 in worldgen/configured_feature with the settings under "config".
+const DATA_FORMATS = {
+  '26.3': {
+    steps: (steps) => ({ modifier: steps.map(([type, fields]) => ({ type, ...fields })) }),
+    silkTouch: { condition: 'minecraft:tool/can_silk_touch' },
+    survivesExplosion: { condition: { type: 'minecraft:survives_explosion' } },
+    oreFeature: (id, index, settings) => ({ path: `data/${id}/worldgen/feature/ore_${index}.json`, value: { type: 'minecraft:ore', ...settings } }),
+    blockState: (name) => name,
+  },
+  '26.2': {
+    steps: (steps) => ({ functions: steps.map(([type, fields]) => ({ function: type, ...fields })) }),
+    silkTouch: {
+      conditions: [{
+        condition: 'minecraft:match_tool',
+        predicate: { predicates: { 'minecraft:enchantments': [{ enchantments: 'minecraft:silk_touch', levels: { min: 1 } }] } },
+      }],
+    },
+    survivesExplosion: { conditions: [{ condition: 'minecraft:survives_explosion' }] },
+    oreFeature: (id, index, settings) => ({ path: `data/${id}/worldgen/configured_feature/ore_${index}.json`, value: { type: 'minecraft:ore', config: settings } }),
+    blockState: (name) => ({ Name: name }),
+  },
+};
 const TOOL_TAGS = { sword: 'swords', pickaxe: 'pickaxes', axe: 'axes', shovel: 'shovels', hoe: 'hoes', helmet: 'head_armor', chestplate: 'chest_armor', leggings: 'leg_armor', boots: 'foot_armor' };
 
 /**
@@ -272,6 +302,8 @@ const TOOL_TAGS = { sword: 'swords', pickaxe: 'pickaxes', axe: 'axes', shovel: '
  */
 export function deriveResources(project, def) {
   const id = project.id;
+  const target = targetFor(project);
+  const format = DATA_FORMATS[target.minecraft];
   const own = inventory(def);
   const ref = (name) => resolve(name, own.items, id);
   const files = [];
@@ -322,14 +354,14 @@ export function deriveResources(project, def) {
     if (isObject(drops)) {
       const min = Math.max(1, Math.round(drops.min ?? 1));
       const max = Math.max(min, Math.round(drops.max ?? min));
-      const modifier = [];
-      if (max > 1) modifier.push({ type: 'minecraft:set_count', count: { type: 'minecraft:uniform', min, max } });
-      if (drops.fortune !== false) modifier.push({ type: 'minecraft:apply_bonus', enchantment: 'minecraft:fortune', formula: 'minecraft:ore_drops' });
-      modifier.push({ type: 'minecraft:explosion_decay' });
-      const dropped = { type: 'minecraft:item', name: ref(drops.item), modifier };
-      pool = { rolls: 1, entries: [drops.silk_touch === false ? dropped : { type: 'minecraft:alternatives', children: [{ ...self, condition: 'minecraft:tool/can_silk_touch' }, dropped] }] };
+      const steps = [];
+      if (max > 1) steps.push(['minecraft:set_count', { count: { type: 'minecraft:uniform', min, max } }]);
+      if (drops.fortune !== false) steps.push(['minecraft:apply_bonus', { enchantment: 'minecraft:fortune', formula: 'minecraft:ore_drops' }]);
+      steps.push(['minecraft:explosion_decay', {}]);
+      const dropped = { type: 'minecraft:item', name: ref(drops.item), ...format.steps(steps) };
+      pool = { rolls: 1, entries: [drops.silk_touch === false ? dropped : { type: 'minecraft:alternatives', children: [{ ...self, ...format.silkTouch }, dropped] }] };
     } else {
-      pool = { rolls: 1, condition: { type: 'minecraft:survives_explosion' }, entries: [self] };
+      pool = { rolls: 1, ...format.survivesExplosion, entries: [self] };
     }
     add(`data/${id}/loot_table/blocks/${block.id}.json`, { type: 'minecraft:block', pools: [pool] });
   }
@@ -349,7 +381,7 @@ export function deriveResources(project, def) {
         pools: drops.map((drop) => {
           const min = Math.max(0, Math.round(drop.min ?? 1));
           const max = Math.max(min, Math.round(drop.max ?? min));
-          return { rolls: 1, entries: [{ type: 'minecraft:item', name: ref(drop.item), modifier: [{ type: 'minecraft:set_count', count: { type: 'minecraft:uniform', min, max } }] }] };
+          return { rolls: 1, entries: [{ type: 'minecraft:item', name: ref(drop.item), ...format.steps([['minecraft:set_count', { count: { type: 'minecraft:uniform', min, max } }]]) }] };
         }),
       });
     }
@@ -378,12 +410,13 @@ export function deriveResources(project, def) {
   });
 
   list(def.ores).filter(isObject).forEach((ore, index) => {
-    const state = `${id}:${ore.block}`;
-    const target = (tagName) => ({ state, target: { predicate_type: 'minecraft:tag_match', tag: tagName } });
-    const targets = ore.dimension === 'nether' ? [target('minecraft:base_stone_nether')]
+    const state = format.blockState(`${id}:${ore.block}`);
+    const replaces = (tagName) => ({ state, target: { predicate_type: 'minecraft:tag_match', tag: tagName } });
+    const targets = ore.dimension === 'nether' ? [replaces('minecraft:base_stone_nether')]
       : ore.dimension === 'end' ? [{ state, target: { predicate_type: 'minecraft:block_match', block: 'minecraft:end_stone' } }]
-      : [target('minecraft:stone_ore_replaceables'), target('minecraft:deepslate_ore_replaceables')];
-    add(`data/${id}/worldgen/feature/ore_${index}.json`, { type: 'minecraft:ore', size: Math.min(32, Math.max(1, Math.round(ore.size ?? 6))), discard_chance_on_air_exposure: 0.0, targets });
+      : [replaces('minecraft:stone_ore_replaceables'), replaces('minecraft:deepslate_ore_replaceables')];
+    const feature = format.oreFeature(id, index, { size: Math.min(32, Math.max(1, Math.round(ore.size ?? 6))), discard_chance_on_air_exposure: 0.0, targets });
+    add(feature.path, feature.value);
     const min = Math.round(ore.min_y ?? -48);
     const max = Math.max(min + 1, Math.round(ore.max_y ?? 48));
     add(`data/${id}/worldgen/placed_feature/ore_${index}.json`, {
@@ -412,7 +445,7 @@ export function deriveResources(project, def) {
     // Cheat mods load on game clients only, so a dedicated server refuses them.
     environment: project.cheats ? 'client' : '*',
     entrypoints: { main: [`shardmods.${id}.ShardEngine`], client: [`shardmods.${id}.ShardEngineClient`] },
-    depends: { fabricloader: `>=${TARGET.loader}`, minecraft: `~${TARGET.minecraft}`, java: `>=${TARGET.java}`, 'fabric-api': '*' },
+    depends: { fabricloader: `>=${target.loader}`, minecraft: `~${target.minecraft}`, java: `>=${target.java}`, 'fabric-api': '*' },
   });
   return files;
 }

@@ -112,6 +112,15 @@
   .mode[aria-pressed="true"] { border-color: var(--shard); background: #0b2730; }
   .mode.hot[aria-pressed="true"] { border-color: var(--lava); background: #24100b; }
   .mode.hot[aria-pressed="true"] strong { color: var(--lava); }
+  .versions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+  .versions .hint { flex: 1 1 260px; }
+  .seg { display: inline-flex; border: 2px solid var(--line); background: var(--cave); }
+  .seg button { font: 700 12px/1 var(--font-pixel); padding: 10px 13px; min-height: 36px; cursor: pointer; background: transparent; color: var(--ink-soft); border: 0; }
+  .seg button + button { border-left: 2px solid var(--line); }
+  .seg button:hover { color: var(--ink); }
+  .seg button[aria-pressed="true"] { background: #0b2730; color: var(--shard); }
+  .seg button:disabled { cursor: default; opacity: 0.6; }
+  .check.off { color: var(--ink-faint); cursor: default; }
   .lockline { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid #7a2e1d; background: #1d0f0c; color: #ffc8ba; font-size: 13.5px; }
   .prompt { position: relative; }
   .prompt textarea {
@@ -315,6 +324,12 @@
         <span><strong>Single-player lock is on.</strong> Every cheat mod made here switches itself off on multiplayer servers and the moment a world is opened to LAN. Shard AI does not make cheats for playing against other people.</span>
       </div>
 
+      <div class="versions">
+        <span class="eyebrow" id="versions-label">Minecraft version</span>
+        <div class="seg" id="versions" role="group" aria-labelledby="versions-label"></div>
+        <span class="hint">Pick the version you play. A mod only loads on the version it was made for.</span>
+      </div>
+
       <div class="prompt">
         <label class="eyebrow" for="idea" id="idea-label">Your mod idea</label>
         <textarea id="idea" placeholder="A sword that shoots fireballs when I right-click, with a 3 second cooldown."></textarea>
@@ -326,7 +341,7 @@
       <div class="go">
         <button class="btn primary big" id="make" disabled>Make my mod</button>
         <button class="btn" id="surprise" type="button">Surprise me</button>
-        <label class="check" id="java-wrap"><input type="checkbox" id="java"> Give me Java source code instead (advanced)</label>
+        <label class="check" id="java-wrap"><input type="checkbox" id="java"> <span id="java-label">Give me Java source code instead (advanced)</span></label>
         <label class="check" id="proof-wrap" hidden><input type="checkbox" id="proof" checked> Proofread it (takes longer, fewer mistakes)</label>
         <span class="hint" id="hint"></span>
       </div>
@@ -385,6 +400,7 @@
         <div class="stack side">
           <div class="panel pad get">
             <h2>Get your mod</h2>
+            <div class="versions" id="download-version" hidden></div>
             <div class="row" id="downloads"></div>
             <p class="muted" id="download-note"></p>
             <ol class="steps" id="play-steps"></ol>
@@ -434,7 +450,7 @@
   import { parseTexture } from './core/png.js';
   import { applyReply, normalizeProject } from './core/project.js';
   import { buildFiles } from './core/scaffold.js';
-  import { TARGET } from './core/versions.js';
+  import { DEFAULT_MINECRAFT, JAVA_MINECRAFT, MINECRAFT_VERSIONS, minecraftOf, normalizeMinecraft, TARGET } from './core/versions.js';
   import { createZip } from './core/zip.js';
 
   const $ = (id) => document.getElementById(id);
@@ -489,6 +505,7 @@
   const state = {
     env: { kind: 'detecting' },
     cheats: false,
+    minecraft: normalizeMinecraft(store.get('shard:minecraft', DEFAULT_MINECRAFT)), // the version new mods are made for
     entry: null,          // the library entry on screen: {key, project, build, checks, idea, madeAt, history}
     example: true,
     tab: 'overview',
@@ -870,7 +887,7 @@
     $('mod-name').textContent = p.name;
     $('mod-description').textContent = p.description;
     if (!paint($('mod-icon'), iconGrid(p))) paint($('mod-icon'), ART.logo);
-    const badges = [pill(p.kind === 'instant' ? `${p.files.filter((f) => f.kind === 'texture').length} textures` : `${p.files.length} files`)];
+    const badges = [pill(`Minecraft ${minecraftOf(p)}`), pill(p.kind === 'instant' ? `${p.files.filter((f) => f.kind === 'texture').length} textures` : `${p.files.length} files`)];
     if (p.cheats) badges.push(pill('Single-player only', 'hot'));
     if (p.kind === 'instant') badges.push(build && !build.ok ? pill('Needs a fix', 'warn') : pill('Ready to play', 'ok'));
     else if (build?.ok) badges.push(pill('Compiled', 'ok'));
@@ -899,7 +916,12 @@
     const downloads = [];
     let note;
     let steps;
+    // An instant mod is a description, so the same mod can be packed for any version Shard AI knows.
+    $('download-version').hidden = p.kind !== 'instant';
     if (p.kind === 'instant') {
+      const versions = el('div', { className: 'seg', role: 'group' }, ...versionButtons(minecraftOf(p), setProjectMinecraft));
+      versions.setAttribute('aria-labelledby', 'download-version-label');
+      $('download-version').replaceChildren(el('span', { className: 'eyebrow', id: 'download-version-label', textContent: 'For Minecraft' }), versions);
       const zipped = Boolean(state.env.downloads);
       const jarButton = el('button', { className: 'btn primary', type: 'button', textContent: 'Download mod (.jar)' });
       jarButton.addEventListener('click', () => downloadJar(jarButton));
@@ -917,7 +939,7 @@
         : zipped ? 'Your mod is finished. This page can only save .zip files, so the .jar comes inside a small zip.'
         : 'Your mod is finished: one .jar, ready for the mods folder.';
       steps = [
-        step('Have ', fabric(), ` for Minecraft ${TARGET.minecraft} installed. You only do this once.`),
+        step('Have ', fabric(), ` for Minecraft ${minecraftOf(p)} installed. You only do this once per version.`),
         zipped
           ? step('Open the zip you downloaded and put the .jar from it', ...(inside ? [] : [' and ', api()]), ' into ', mods(), '.')
           : step('Put the .jar', ...(inside ? [] : [' and ', api()]), ' into ', mods(), '.'),
@@ -937,7 +959,7 @@
       // note and steps are set above
     } else if (local && build?.ok) {
       note = 'It compiled. The .jar is the finished mod.';
-      steps = [step('Install ', fabric(), ` for Minecraft ${TARGET.minecraft}.`), step('Put the .jar and ', api(), ' in ', el('code', { textContent: '.minecraft/mods' }), '.'), step('Start the game with the Fabric profile.')];
+      steps = [step('Install ', fabric(), ` for Minecraft ${JAVA_MINECRAFT}.`), step('Put the .jar and ', api(), ' in ', el('code', { textContent: '.minecraft/mods' }), '.'), step('Start the game with the Fabric profile.')];
     } else {
       note = state.example
         ? 'This example is a real, working project. Download it to see what you get.'
@@ -982,19 +1004,22 @@
   }
 
   // Fabric API, to tuck inside the jar so the player has nothing else to fetch. Loaded once, on first use.
-  let fabricApiPromise = null;
-  function loadFabricApi() {
-    fabricApiPromise ??= fetch('vendor/fabric-api.b64.txt')
-      .then((response) => (response.ok ? response.text() : null))
-      .then((text) => {
-        if (!text) return null;
-        const binary = atob(text.trim());
-        const bytes = new Uint8Array(binary.length);
-        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-        return bytes;
-      })
-      .catch(() => null);
-    return fabricApiPromise;
+  // Each Minecraft version has its own build of Fabric API.
+  const fabricApiPromises = new Map();
+  function loadFabricApi(minecraft) {
+    if (!fabricApiPromises.has(minecraft)) {
+      fabricApiPromises.set(minecraft, fetch(`vendor/fabric-api-${minecraft}.b64.txt`)
+        .then((response) => (response.ok ? response.text() : null))
+        .then((text) => {
+          if (!text) return null;
+          const binary = atob(text.trim());
+          const bytes = new Uint8Array(binary.length);
+          for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+          return bytes;
+        })
+        .catch(() => null));
+    }
+    return fabricApiPromises.get(minecraft);
   }
 
   async function downloadJar(button) {
@@ -1003,14 +1028,13 @@
     button.disabled = true;
     button.textContent = 'Packing…';
     try {
-      const fabricApi = state.fabricApiOffered && state.bundle ? await loadFabricApi() : null;
+      const fabricApi = state.fabricApiOffered && state.bundle ? await loadFabricApi(minecraftOf(p)) : null;
       if (state.fabricApiOffered && state.bundle && !fabricApi) {
-        state.fabricApiOffered = false;
-        showAlert('Fabric API could not be loaded here, so this .jar needs Fabric API next to it in the mods folder.');
+        showAlert(`Fabric API for Minecraft ${minecraftOf(p)} could not be loaded here, so this .jar needs Fabric API next to it in the mods folder.`);
       }
       if (state.env.downloads) {
         // The Claude viewer only lets a page save certain file types, and .jar is not one of them.
-        await state.env.downloads.save({ filename: `${p.id}-mod.zip`, data: new Blob([buildJarBundle(p, { fabricApi })], { type: 'application/zip' }) });
+        await state.env.downloads.save({ filename: `${p.id}-mc${minecraftOf(p)}-mod.zip`, data: new Blob([buildJarBundle(p, { fabricApi })], { type: 'application/zip' }) });
       } else {
         saveBlob(new Blob([buildJar(p, { fabricApi })], { type: 'application/java-archive' }), jarName(p));
       }
@@ -1090,6 +1114,35 @@
       return button;
     }));
   }
+  /** One button per Minecraft version Shard AI builds for, newest first. */
+  function versionButtons(current, pick) {
+    return MINECRAFT_VERSIONS.map((version) => {
+      const button = el('button', { type: 'button', textContent: version });
+      button.setAttribute('aria-pressed', String(version === current));
+      button.addEventListener('click', () => { if (version !== current && !state.running) pick(version); });
+      return button;
+    });
+  }
+  /** The version new mods are made for. */
+  function setMinecraft(version) {
+    state.minecraft = normalizeMinecraft(version);
+    store.set('shard:minecraft', state.minecraft);
+    $('versions').replaceChildren(...versionButtons(state.minecraft, setMinecraft));
+    $('pill-target').textContent = `Minecraft ${state.minecraft} · Fabric`;
+    updateOptions();
+    // The example mod is there to be downloaded and tried, so it follows the picker.
+    if (state.example && state.entry && !state.running) setProjectMinecraft(state.minecraft);
+  }
+  /** Repack the mod on screen for another version. Nothing is asked of the AI: only the packing changes. */
+  function setProjectMinecraft(version) {
+    if (!state.entry || project().kind !== 'instant') return;
+    const changed = { ...project(), minecraft: normalizeMinecraft(version) };
+    state.entry = { ...state.entry, project: changed, build: state.entry.build ? { ...state.entry.build, jarName: jarName(changed) } : state.entry.build };
+    persist();
+    renderHead();
+    renderSide();
+  }
+
   function setCheats(on) {
     state.cheats = on;
     $('app').classList.toggle('cheat', on);
@@ -1131,7 +1184,7 @@
     ['Tip', 'You can repaint any texture yourself in the Textures tab.'],
     ['Did you know', 'A Minecraft second is 20 ticks. A 3 second cooldown is 60 ticks in the code.'],
     ['Tip', 'Open the Recipes tab to see exactly how to craft what you asked for.'],
-    ['Did you know', 'Shard AI works from a reference checked against the real Minecraft ' + TARGET.minecraft + ' game files.'],
+    ['Did you know', `Shard AI was checked against the real Minecraft ${MINECRAFT_VERSIONS.join(' and ')} game files.`],
   ];
   const forge = { stage: 'think', progress: 0, target: 0, files: 0, textures: new Map(), started: 0, clockTimer: null, tipTimer: null, frame: 0 };
 
@@ -1375,7 +1428,8 @@
     const request = box.value.trim();
     if (!request) { box.focus(); return; }
     const kind = mode === 'revise' ? (project().kind ?? 'java') : $('java').checked ? 'java' : 'instant';
-    const options = { cheats: mode === 'revise' ? Boolean(project().cheats || state.cheats) : state.cheats, proofread: $('proof').checked, kind };
+    // A change keeps the version the mod already has; the switch next to the download button changes that.
+    const options = { cheats: mode === 'revise' ? Boolean(project().cheats || state.cheats) : state.cheats, proofread: $('proof').checked, kind, minecraft: mode === 'revise' ? minecraftOf(project()) : state.minecraft };
     state.runKind = kind;
     showAlert('');
     state.controller = new AbortController();
@@ -1466,7 +1520,7 @@
         el('div', { className: 'top-row' }, el('div', { className: 'slot' }, textureCanvas(icon?.content ?? ART.logo)),
           el('div', { style: 'min-width:0' }, el('h3', { textContent: entry.project.name }), el('span', { className: 'muted', textContent: new Date(entry.madeAt).toLocaleDateString() }))),
         el('p', { textContent: entry.project.description }),
-        el('div', { className: 'pills' }, pill(entry.project.kind === 'instant' ? 'Ready-to-play .jar' : 'Java project'), entry.project.cheats ? pill('Single-player only', 'hot') : null),
+        el('div', { className: 'pills' }, pill(`Minecraft ${minecraftOf(entry.project)}`), pill(entry.project.kind === 'instant' ? 'Ready-to-play .jar' : 'Java project'), entry.project.cheats ? pill('Single-player only', 'hot') : null),
         el('div', { className: 'row' }, open, remove));
     }));
   }
@@ -1495,8 +1549,8 @@
         ['Inside Claude the .jar arrives inside a small zip, because pages here may only save zips. Open the zip and take the .jar out.'],
         ['Leave "Put Fabric API inside the .jar" ticked and you need nothing else for the mod.'])),
       card('2. Install Fabric once', list(
-        ['Minecraft needs a mod loader to run any mod. Run the ', link('Fabric installer', 'https://fabricmc.net/use/installer/'), ` and pick Minecraft ${TARGET.minecraft}.`],
-        ['You only do this one time. After that every Shard AI mod just works.'])),
+        ['Minecraft needs a mod loader to run any mod. Run the ', link('Fabric installer', 'https://fabricmc.net/use/installer/'), ` and pick the Minecraft version your mod was made for (${MINECRAFT_VERSIONS.join(' or ')}).`],
+        ['You do this one time per version. After that every Shard AI mod for that version just works.'])),
       card('3. Play', list(
         ['Put the .jar in the ', el('code', { textContent: 'mods' }), ' folder inside ', el('code', { textContent: '.minecraft' }), ' (on Windows: type %appdata% in the file explorer bar).'],
         ['Start Minecraft with the Fabric profile.'],
@@ -1507,8 +1561,9 @@
       ['What can these mods do?', 'Items, tools, armor, food, blocks, ores, mobs based on vanilla ones, recipes, commands, keys, HUD text, and reactions to things that happen (right-click, hit, break, kill, every second). Brand-new mob shapes, new sounds and custom screens are not possible.'],
       ['What are single-player cheats?', 'Mods like flying, god mode or an ore finder for your own worlds. They carry a lock: the whole mod switches off on multiplayer servers and when you open a world to LAN, and a server will not load it at all. Shard AI does not make cheats for playing against other people.'],
       ['Something in my mod is not right. Now what?', 'Write what is wrong in "Change something" and Shard AI updates the mod. You can also repaint textures yourself in the Textures tab.'],
-      ['Which Minecraft version are the mods for?', `Minecraft ${TARGET.minecraft} with Fabric. They will not load on other versions or on Forge.`],
-      ['Can I get Java source code instead?', 'Yes: tick "Give me Java source code instead" before making the mod. You then get a full project to build yourself with Java installed. It can do more, but nothing here can compile it for you.'],
+      ['Which Minecraft version are the mods for?', `Minecraft ${MINECRAFT_VERSIONS.join(' or ')} with Fabric: you pick before making the mod. A .jar only loads on the version it was made for, and not on Forge.`],
+      ['I picked the wrong version. Do I have to start over?', 'No. Open the mod, change "For Minecraft" next to the download button and download again. It is the same mod, packed for the other version, and the AI is not needed for that. If Minecraft says a mod is "incompatible" when it starts, this is the usual reason.'],
+      ['Can I get Java source code instead?', `Yes, for Minecraft ${JAVA_MINECRAFT}: tick "Give me Java source code instead" before making the mod. You then get a full project to build yourself with Java installed. It can do more, but nothing here can compile it for you.`],
       ['Where are my mods kept?', 'In this browser, under My mods. "Save project file" gives you a copy you can open again on any device.'],
     ];
     $('faq').replaceChildren(...faq.map(([question, answer]) => el('details', {}, el('summary', { textContent: question }), el('p', { textContent: answer }))));
@@ -1603,7 +1658,13 @@
     refreshButtons();
   }
   // Proofreading only matters for Java source that nothing here can compile.
+  // Java source is only written for one Minecraft version (the one its reference was checked against).
   function updateOptions() {
+    const javaOffered = state.minecraft === JAVA_MINECRAFT;
+    if (!javaOffered) $('java').checked = false;
+    $('java').disabled = !javaOffered;
+    $('java-wrap').classList.toggle('off', !javaOffered);
+    $('java-label').textContent = javaOffered ? 'Give me Java source code instead (advanced)' : `Java source code is only for Minecraft ${JAVA_MINECRAFT}`;
     const compiles = state.env.kind === 'local' && state.env.status?.java?.ok;
     $('proof-wrap').hidden = !$('java').checked || compiles;
   }
@@ -1612,7 +1673,7 @@
     const current = entries.find((entry) => entry.key === store.get('shard:current', null)) ?? entries[0];
     if (current) openEntry(current);
     else {
-      const example = applyReply(null, parseReply(INSTANT_EXAMPLE_REPLY), { kind: 'instant' }).project;
+      const example = applyReply(null, parseReply(INSTANT_EXAMPLE_REPLY), { kind: 'instant', minecraft: state.minecraft }).project;
       openEntry({ key: 'example', project: example, build: { ok: true, instant: true, jarName: jarName(example) }, checks: [], idea: '', madeAt: 0, history: [] }, true);
     }
   }
@@ -1620,7 +1681,7 @@
   paint($('logo'), ART.logo);
   paint($('icon-normal'), ART.pick);
   paint($('icon-cheat'), ART.skull);
-  $('pill-target').textContent = `Minecraft ${TARGET.minecraft} · Fabric`;
+  setMinecraft(state.minecraft);
   for (const tab of document.querySelectorAll('nav .tab')) tab.addEventListener('click', () => go(tab.dataset.route));
   $('mode-normal').addEventListener('click', () => setCheats(false));
   $('mode-cheat').addEventListener('click', () => setCheats(true));

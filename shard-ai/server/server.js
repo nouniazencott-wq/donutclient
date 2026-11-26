@@ -10,12 +10,12 @@
 import { createReadStream } from 'node:fs';
 import { readFile, stat } from 'node:fs/promises';
 import { createServer } from 'node:http';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { runShard, ShardError } from '../core/engine.js';
 import { sanitizeModId } from '../core/project.js';
-import { TARGET } from '../core/versions.js';
-import { buildProject, findJava, saveResult, vendoredFabricApi } from './build.js';
+import { DEFAULT_MINECRAFT, JAVA_MINECRAFT, JAVA_TARGET as TARGET, MINECRAFT_VERSIONS, normalizeMinecraft, TARGETS } from '../core/versions.js';
+import { buildProject, findJava, saveResult, vendoredFabricApi, vendoredFabricApiPath } from './build.js';
 import { createClaudeAsk, DEFAULT_MODEL, hasCredentialsInEnv } from './claude.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -92,6 +92,7 @@ export function createShardServer({
         project: mode === 'revise' ? body.project : null,
         cheats: body.cheats === true,
         kind,
+        minecraft: normalizeMinecraft(body.minecraft),
         proofread: !canBuild && body.proofread !== false,
         ask,
         build: canBuild ? (project, options) => build(project, join(modsDir, project.id), options) : null,
@@ -135,8 +136,9 @@ export function createShardServer({
       return send(res, 200, await readFile(join(root, 'core', coreFile[1])), 'text/javascript; charset=utf-8');
     }
 
-    if (req.method === 'GET' && path === '/vendor/fabric-api.b64.txt') {
-      const text = await readFile(join(root, 'vendor', 'fabric-api.b64.txt')).catch(() => null);
+    const vendored = /^\/vendor\/fabric-api-([0-9.]+)\.b64\.txt$/.exec(path);
+    if (req.method === 'GET' && vendored && Object.hasOwn(TARGETS, vendored[1])) {
+      const text = await readFile(vendoredFabricApiPath(vendored[1])).catch(() => null);
       return text ? send(res, 200, text, 'text/plain; charset=utf-8', { 'cache-control': 'max-age=86400' }) : send(res, 404, { error: 'Fabric API is not vendored. Run: node scripts/make-vendor.mjs' });
     }
 
@@ -145,28 +147,34 @@ export function createShardServer({
       return send(res, 200, {
         shard: true,
         target: TARGET,
+        minecraftVersions: MINECRAFT_VERSIONS,
+        defaultMinecraft: DEFAULT_MINECRAFT,
+        javaMinecraft: JAVA_MINECRAFT,
         model: process.env.SHARD_MODEL || DEFAULT_MODEL,
         key: hasCredentialsInEnv(),
         java: { ok: java.ok, version: java.version },
-        bundlesFabricApi: Boolean(await vendoredFabricApi()),
+        bundlesFabricApi: Boolean(await vendoredFabricApi(DEFAULT_MINECRAFT)),
         modsDir,
       });
     }
 
     const jar = /^\/api\/jar\/([a-z0-9_]+)$/.exec(path);
     if (req.method === 'GET' && jar && sanitizeModId(jar[1]) === jar[1]) {
-      // Instant mods sit next to their project; compiled Java projects under build/libs.
-      let file = join(modsDir, jar[1], `${jar[1]}-1.0.0.jar`);
-      let info = await stat(file).catch(() => null);
-      if (!info) {
-        file = join(modsDir, jar[1], 'build', 'libs', `${jar[1]}-1.0.0.jar`);
+      // Instant mods sit next to their project (named after their Minecraft version);
+      // compiled Java projects under build/libs.
+      const names = [...MINECRAFT_VERSIONS.map((version) => `${jar[1]}-1.0.0-mc${version}.jar`), join('build', 'libs', `${jar[1]}-1.0.0.jar`)];
+      let file = null;
+      let info = null;
+      for (const name of names) {
+        file = join(modsDir, jar[1], name);
         info = await stat(file).catch(() => null);
+        if (info) break;
       }
       if (!info) return send(res, 404, { error: 'That mod has not been compiled yet.' });
       res.writeHead(200, {
         'content-type': 'application/java-archive',
         'content-length': info.size,
-        'content-disposition': `attachment; filename="${jar[1]}-1.0.0.jar"`,
+        'content-disposition': `attachment; filename="${basename(file)}"`,
         'cache-control': 'no-store',
       });
       return createReadStream(file).pipe(res);
@@ -207,9 +215,9 @@ export async function start(options = {}) {
   const port = await app.listen();
   const java = await findJava();
   console.log(`\n  Shard AI is running:  http://localhost:${port}\n`);
-  console.log(`  Target    Minecraft ${TARGET.minecraft} (Fabric), Java ${TARGET.java}`);
+  console.log(`  Target    Minecraft ${MINECRAFT_VERSIONS.join(' and ')} (Fabric)`);
   console.log(`  Claude    ${hasCredentialsInEnv() ? 'API key found' : 'no ANTHROPIC_API_KEY set: mods cannot be made until you set one'}`);
-  console.log(`  Mods      ready-to-play .jar files, no Java needed${(await vendoredFabricApi()) ? ', Fabric API included' : ''}`);
+  console.log(`  Mods      ready-to-play .jar files, no Java needed${(await vendoredFabricApi(DEFAULT_MINECRAFT)) ? ', Fabric API included' : ''}`);
   console.log(`  Java mode ${java.ok ? `Java ${java.version} found: source projects are compiled and auto-fixed` : `no JDK ${TARGET.java} found: source projects are written but not compiled`}`);
   console.log('\n  Press Ctrl+C to stop.\n');
   return app;

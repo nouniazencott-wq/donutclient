@@ -7,9 +7,10 @@
 
 import { EXAMPLE_IDEA, EXAMPLE_REPLY } from './example.js';
 import { serializeProject } from './format.js';
-import { INSTANT_SYSTEM_PROMPT } from './prompt-instant.js';
+import { instantSystemPrompt } from './prompt-instant.js';
 import { KNOWLEDGE } from './knowledge.js';
-import { TARGET } from './versions.js';
+// Java source is always written for one version: the one the reference was checked against.
+import { JAVA_TARGET as TARGET } from './versions.js';
 
 export const SYSTEM_PROMPT = `You are Shard AI, a Minecraft mod maker. Someone describes a mod in plain words and you write the whole mod: a Fabric mod for Minecraft ${TARGET.minecraft} (Java ${TARGET.java}).
 
@@ -154,7 +155,7 @@ Reply:
 ${EXAMPLE_REPLY}`;
 
 /** The fixed instructions for a kind of mod: 'instant' (description + engine) or 'java' (source project). */
-export const systemPromptFor = (kind) => (kind === 'instant' ? INSTANT_SYSTEM_PROMPT : SYSTEM_PROMPT);
+export const systemPromptFor = (kind, minecraft) => (kind === 'instant' ? instantSystemPrompt(minecraft) : SYSTEM_PROMPT);
 
 const CHEAT_LINE = 'MODE: single-player cheats';
 const modeLine = (cheats) => (cheats ? `${CHEAT_LINE}\n\n` : '');
