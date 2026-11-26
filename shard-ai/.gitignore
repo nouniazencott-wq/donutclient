@@ -1,0 +1,4 @@
+node_modules/
+# Mods you make are yours, not part of this repo.
+mods/
+.env

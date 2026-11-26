@@ -3,6 +3,13 @@
 A modular client-side Fabric mod for Minecraft **26.2**: toggleable HUD modules,
 per-module keybinds, and a zoom. Built to be extended one module at a time.
 
+## Shard AI
+
+This repository also contains **Shard AI** in [`shard-ai/`](shard-ai/): an AI
+that makes Minecraft mods. You describe a mod in plain words and it writes the
+complete Fabric project (code, recipes, textures) and compiles it to a `.jar`.
+See [`shard-ai/README.md`](shard-ai/README.md) to run it.
+
 ## Requirements
 
 - **JDK 25** (Minecraft 26.x requires it) — https://adoptium.net

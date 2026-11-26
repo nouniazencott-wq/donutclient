@@ -1,0 +1,706 @@
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Shard AI</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Silkscreen:wght@400;700&display=swap">
+<style>
+  /* Layout: one working column. Composer on top, the mod that came out below it
+     (summary and downloads left, the project's files right). */
+  :root {
+    --bg: #edf2f3;
+    --surface: #ffffff;
+    --sunken: #e1e9eb;
+    --ink: #10232b;
+    --ink-soft: #4b626c;
+    --line: #cbd8dc;
+    --accent: #0b7c90;
+    --on-accent: #ffffff;
+    --accent-soft: #d3ecf0;
+    --warm: #a85a14;
+    --warm-soft: #f6e6d3;
+    --good: #19704a;
+    --good-soft: #d6efe2;
+    --bad: #ac2a22;
+    --bad-soft: #f8dedb;
+    --code-bg: #f5f8f9;
+    --checker: #dfe7ea;
+    --font-display: "Silkscreen", "IBM Plex Mono", ui-monospace, monospace;
+    --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    --radius: 6px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0b161b; --surface: #12222a; --sunken: #0e1c22; --ink: #e3f0f3; --ink-soft: #93abb4; --line: #244049;
+      --accent: #45cfdf; --on-accent: #06252c; --accent-soft: #133a44; --warm: #f0a660; --warm-soft: #3a2a17;
+      --good: #63d39c; --good-soft: #143427; --bad: #ff9088; --bad-soft: #3d1b19; --code-bg: #0e1c22; --checker: #1a2f38;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0b161b; --surface: #12222a; --sunken: #0e1c22; --ink: #e3f0f3; --ink-soft: #93abb4; --line: #244049;
+    --accent: #45cfdf; --on-accent: #06252c; --accent-soft: #133a44; --warm: #f0a660; --warm-soft: #3a2a17;
+    --good: #63d39c; --good-soft: #143427; --bad: #ff9088; --bad-soft: #3d1b19; --code-bg: #0e1c22; --checker: #1a2f38;
+    color-scheme: dark;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  body { background: var(--bg); color: var(--ink); font: 15px/1.55 var(--font-body); }
+  .app {
+    max-width: 1120px; margin: 0 auto; padding-block: 20px 48px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+    display: flex; flex-direction: column; gap: 20px;
+  }
+  h1, h2, h3, p { margin: 0; }
+  h2 { font: 400 12px/1.2 var(--font-display); letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-soft); white-space: nowrap; }
+  button, textarea, select { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  canvas.pixel { image-rendering: pixelated; image-rendering: crisp-edges; display: block; }
+
+  /* header */
+  .top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .brand canvas { width: 36px; height: 36px; }
+  .wordmark { font: 700 26px/1 var(--font-display); letter-spacing: -0.02em; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { font: 500 12px/1 var(--font-mono); padding: 6px 9px; border: 1px solid var(--line); border-radius: 999px; color: var(--ink-soft); background: var(--surface); }
+  .chip.on { color: var(--good); border-color: var(--good); background: var(--good-soft); }
+  .chip.off { color: var(--warm); border-color: var(--warm); background: var(--warm-soft); }
+
+  /* composer */
+  .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+  .composer { padding: 18px; display: flex; flex-direction: column; gap: 12px; }
+  .composer label { font: 600 20px/1.25 var(--font-body); }
+  textarea {
+    width: 100%; min-height: 84px; resize: vertical; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius);
+    background: var(--code-bg); line-height: 1.5;
+  }
+  textarea::placeholder { color: var(--ink-soft); opacity: 0.8; }
+  .ideas { display: flex; flex-wrap: wrap; gap: 8px; }
+  .idea {
+    border: 1px dashed var(--line); background: transparent; border-radius: 999px; padding: 5px 11px; font-size: 13px;
+    color: var(--ink-soft); cursor: pointer; text-align: left;
+  }
+  .idea:hover { border-style: solid; border-color: var(--accent); color: var(--ink); }
+  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+  .btn {
+    border: 1px solid var(--line); background: var(--surface); border-radius: var(--radius); padding: 9px 16px; font-weight: 600;
+    cursor: pointer; text-decoration: none; color: var(--ink); display: inline-flex; align-items: center; gap: 8px;
+  }
+  .btn:hover:not(:disabled) { border-color: var(--accent); }
+  .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .btn.primary:hover:not(:disabled) { filter: brightness(1.08); }
+  .hint { color: var(--ink-soft); font-size: 13px; min-width: 0; }
+
+  /* progress */
+  .progress { padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; }
+  .steps { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 0; padding: 0; }
+  .steps li { font: 500 12px/1 var(--font-mono); padding: 7px 10px; border-radius: 4px; background: var(--sunken); color: var(--ink-soft); }
+  .steps li[data-state="active"] { background: var(--accent); color: var(--on-accent); }
+  .steps li[data-state="done"] { background: var(--good-soft); color: var(--good); }
+  .status { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; }
+  .status strong { font-weight: 600; }
+  .status .clock { font: 12px var(--font-mono); color: var(--ink-soft); }
+  .ticker { font: 12px/1.6 var(--font-mono); color: var(--ink-soft); max-height: 7.2em; overflow: auto; margin: 0; padding: 0; list-style: none; }
+  .ticker li { overflow-wrap: anywhere; }
+  @media (prefers-reduced-motion: no-preference) {
+    .steps li[data-state="active"] { animation: pulse 1.4s ease-in-out infinite; }
+    @keyframes pulse { 50% { opacity: 0.65; } }
+  }
+
+  .alert { padding: 12px 14px; border-radius: var(--radius); border: 1px solid var(--bad); background: var(--bad-soft); color: var(--bad); overflow-wrap: anywhere; }
+
+  /* result */
+  .result { display: flex; flex-direction: column; gap: 16px; }
+  .mod-head { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding: 16px 18px; }
+  .mod-head canvas { width: 64px; height: 64px; border-radius: 4px; background: var(--sunken); flex: none; }
+  .mod-title { flex: 1 1 260px; min-width: 0; }
+  .mod-title h1 { font: 600 24px/1.2 var(--font-body); text-wrap: balance; overflow-wrap: anywhere; }
+  .mod-title p { color: var(--ink-soft); }
+  .badges { display: flex; flex-wrap: wrap; gap: 8px; }
+  .grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 16px; align-items: start; }
+  @media (max-width: 860px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+  .stack { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  .card { padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .notes { display: flex; flex-direction: column; gap: 8px; overflow-wrap: anywhere; }
+  .notes ul { margin: 0; padding-left: 20px; }
+  .notes code, .steps-list code { font: 13px var(--font-mono); background: var(--sunken); padding: 1px 5px; border-radius: 3px; }
+  .textures { display: flex; flex-wrap: wrap; gap: 12px; }
+  .texture { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 76px; }
+  .texture canvas {
+    width: 64px; height: 64px;
+    background: repeating-conic-gradient(var(--checker) 0% 25%, transparent 0% 50%) 0 0 / 16px 16px;
+  }
+  .texture span { font: 11px/1.2 var(--font-mono); color: var(--ink-soft); text-align: center; overflow-wrap: anywhere; }
+  .steps-list { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
+  .steps-list a { color: var(--accent); }
+  .muted { color: var(--ink-soft); font-size: 13px; }
+  .problems { margin: 0; padding-left: 20px; font-size: 13px; color: var(--warm); display: flex; flex-direction: column; gap: 4px; overflow-wrap: anywhere; }
+  details pre { margin: 8px 0 0; }
+
+  /* files */
+  .files { padding: 0; overflow: hidden; }
+  .files-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+  .files select { max-width: 100%; min-width: 0; flex: 1 1 auto; padding: 6px 8px; border: 1px solid var(--line); border-radius: 4px; background: var(--code-bg); font: 12px var(--font-mono); }
+  pre { font: 12.5px/1.6 var(--font-mono); background: var(--code-bg); margin: 0; padding: 14px; overflow: auto; max-height: 560px; tab-size: 4; }
+  .preview { padding: 14px; display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; background: var(--code-bg); }
+  .preview canvas { width: 160px; height: 160px; background: repeating-conic-gradient(var(--checker) 0% 25%, transparent 0% 50%) 0 0 / 20px 20px; }
+  .preview pre { padding: 0; max-height: none; flex: 1 1 200px; min-width: 0; }
+
+  footer { color: var(--ink-soft); font-size: 12px; }
+</style>
+
+<div class="app">
+  <header class="top">
+    <div class="brand">
+      <canvas id="logo" class="pixel" width="16" height="16" aria-hidden="true"></canvas>
+      <span class="wordmark">Shard AI</span>
+    </div>
+    <div class="chips">
+      <span class="chip" id="chip-target">Minecraft · Fabric</span>
+      <span class="chip" id="chip-brain">Connecting…</span>
+      <span class="chip" id="chip-compiler" hidden></span>
+    </div>
+  </header>
+
+  <section class="panel composer" aria-labelledby="idea-label">
+    <label id="idea-label" for="idea">What mod do you want?</label>
+    <textarea id="idea" placeholder="Describe it like you would to a friend. Example: a sword that shoots fireballs when I right-click, with a 3 second cooldown."></textarea>
+    <div class="ideas" id="ideas" aria-label="Ideas to try"></div>
+    <div class="actions">
+      <button class="btn primary" id="make" disabled>Make my mod</button>
+      <button class="btn" id="stop" hidden>Stop</button>
+      <span class="hint" id="hint"></span>
+    </div>
+  </section>
+
+  <section class="panel progress" id="progress" hidden aria-live="polite">
+    <ol class="steps" id="steps"></ol>
+    <div class="status"><strong id="status-text">Starting</strong><span class="clock" id="clock"></span></div>
+    <ul class="ticker" id="ticker"></ul>
+  </section>
+
+  <div class="alert" id="alert" role="alert" hidden></div>
+
+  <section class="result" id="result" hidden>
+    <div class="panel mod-head">
+      <canvas id="mod-icon" class="pixel" width="16" height="16" aria-hidden="true"></canvas>
+      <div class="mod-title">
+        <h1 id="mod-name"></h1>
+        <p id="mod-description"></p>
+      </div>
+      <div class="badges" id="badges"></div>
+    </div>
+
+    <div class="grid">
+      <div class="stack">
+        <div class="panel card">
+          <h2>How it works in game</h2>
+          <div class="notes" id="notes"></div>
+        </div>
+        <div class="panel card" id="textures-card">
+          <h2>Textures it drew</h2>
+          <div class="textures" id="textures"></div>
+        </div>
+        <div class="panel card">
+          <h2>Get your mod</h2>
+          <div class="actions" id="downloads"></div>
+          <p class="muted" id="download-note"></p>
+          <ol class="steps-list" id="play-steps"></ol>
+          <ul class="problems" id="problems" hidden></ul>
+          <details id="errors" hidden><summary>Compiler output</summary><pre id="errors-text"></pre></details>
+        </div>
+        <div class="panel card">
+          <h2>Change something</h2>
+          <textarea id="change" placeholder="Make the cooldown shorter. Add a matching pickaxe. Make the ore rarer."></textarea>
+          <div class="actions"><button class="btn" id="revise" disabled>Update mod</button></div>
+        </div>
+      </div>
+
+      <div class="panel files">
+        <div class="files-head">
+          <h2 id="files-title">Files</h2>
+          <select id="file-select" aria-labelledby="files-title"></select>
+        </div>
+        <div id="file-view"></div>
+      </div>
+    </div>
+  </section>
+
+  <footer id="footer"></footer>
+</div>
+
+<script type="module">
+  import { runShard, ShardError } from './core/engine.js';
+  import { EXAMPLE_IDEA, EXAMPLE_REPLY } from './core/example.js';
+  import { parseReply } from './core/format.js';
+  import { parseTexture } from './core/png.js';
+  import { applyReply } from './core/project.js';
+  import { buildFiles } from './core/scaffold.js';
+  import { TARGET } from './core/versions.js';
+  import { createZip } from './core/zip.js';
+
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, props = {}, ...children) => {
+    const node = Object.assign(document.createElement(tag), props);
+    node.append(...children);
+    return node;
+  };
+
+  const IDEAS = [
+    'A ruby ore with a full set of ruby tools and armor',
+    'A wand that throws snowballs which freeze mobs for 5 seconds',
+    'Slime boots: no fall damage and I jump twice as high',
+    '/sethome saves where I am and /home teleports me back',
+    'A HUD that shows my coordinates, FPS and how worn my held tool is',
+    'A boss zombie with 200 health that drops diamonds',
+  ];
+
+  const LOGO = `. = transparent
+a = #06363f
+b = #0b7c90
+c = #45cfdf
+d = #d9fbff
+---
+................
+...........aa...
+..........acda..
+.........acdca..
+........acdcba..
+.......acdcbba..
+......acdcbba...
+.....acdcbba....
+....acdcbba.....
+....acccba......
+...acbbba.......
+...abbba........
+...abba.........
+....aa..........
+................
+................`;
+
+  const state = { env: { kind: 'detecting' }, project: null, example: true, build: null, checks: [], running: false, controller: null, startedAt: 0, timer: null };
+
+  // ---------- drawing ----------
+  function paint(canvas, source) {
+    const texture = parseTexture(source);
+    if (!texture) return false;
+    canvas.width = texture.width;
+    canvas.height = texture.height;
+    canvas.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(texture.rgba), texture.width, texture.height), 0, 0);
+    return true;
+  }
+
+  // Notes come from the model: build them as DOM nodes, never as markup.
+  function inline(parent, text) {
+    for (const part of text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g)) {
+      if (!part) continue;
+      if (part.startsWith('**') && part.endsWith('**')) parent.append(el('strong', { textContent: part.slice(2, -2) }));
+      else if (part.startsWith('`') && part.endsWith('`')) parent.append(el('code', { textContent: part.slice(1, -1) }));
+      else parent.append(part);
+    }
+  }
+  function renderNotes(container, text) {
+    container.replaceChildren();
+    let list = null;
+    for (const raw of (text || 'No notes.').split('\n')) {
+      const line = raw.trim();
+      if (!line) { list = null; continue; }
+      const bullet = /^([-*]|\d+[.)])\s+(.*)$/.exec(line);
+      if (bullet) {
+        if (!list) container.append((list = el('ul')));
+        const item = el('li');
+        inline(item, bullet[2]);
+        list.append(item);
+      } else {
+        list = null;
+        const paragraph = el('p');
+        inline(paragraph, line.replace(/^#+\s*/, ''));
+        container.append(paragraph);
+      }
+    }
+  }
+
+  // ---------- result ----------
+  function badge(text, kind = '') {
+    return el('span', { className: `chip ${kind}`, textContent: text });
+  }
+
+  function showFile(files, path) {
+    const view = $('file-view');
+    const file = files.find((f) => f.path === path) ?? files[0];
+    view.replaceChildren();
+    if (!file) return;
+    const source = state.project.files.find((f) => f.path === file.path);
+    if (source?.kind === 'texture') {
+      const canvas = el('canvas', { className: 'pixel' });
+      paint(canvas, source.content);
+      view.append(el('div', { className: 'preview' }, canvas, el('pre', { textContent: source.content })));
+    } else if (typeof file.data !== 'string') {
+      view.append(el('pre', { textContent: `(binary file, ${file.data.length.toLocaleString()} bytes)` }));
+    } else {
+      view.append(el('pre', { textContent: file.data }));
+    }
+  }
+
+  function renderResult() {
+    const project = state.project;
+    if (!project) return;
+    const local = state.env.kind === 'local';
+    const build = state.build;
+    $('result').hidden = false;
+
+    $('mod-name').textContent = project.name;
+    $('mod-description').textContent = project.description;
+    const icon = project.files.find((f) => f.kind === 'texture' && f.path.endsWith('/icon.png'));
+    if (!icon || !paint($('mod-icon'), icon.content)) paint($('mod-icon'), LOGO);
+
+    const badges = [];
+    if (state.example) badges.push(badge('Example mod'));
+    badges.push(badge(`${project.files.length} files`));
+    if (build?.ok) badges.push(badge('Compiled', 'on'));
+    else if (build && !build.skipped) badges.push(badge('Compile errors', 'off'));
+    else if (!state.example) badges.push(badge('Not compiled', 'off'));
+    $('badges').replaceChildren(...badges);
+
+    renderNotes($('notes'), project.notes);
+
+    const textures = project.files.filter((f) => f.kind === 'texture');
+    $('textures-card').hidden = textures.length === 0;
+    $('textures').replaceChildren(
+      ...textures.map((texture) => {
+        const canvas = el('canvas', { className: 'pixel' });
+        paint(canvas, texture.content);
+        return el('div', { className: 'texture' }, canvas, el('span', { textContent: texture.path.split('/').pop().replace(/\.png$/, '') }));
+      }),
+    );
+
+    // downloads
+    const downloads = [];
+    if (local && build?.ok) {
+      downloads.push(el('a', { className: 'btn primary', href: `api/jar/${project.id}`, download: build.jarName ?? `${project.id}.jar`, textContent: 'Download .jar' }));
+    }
+    const zipButton = el('button', { className: downloads.length ? 'btn' : 'btn primary', textContent: 'Download project (.zip)' });
+    zipButton.addEventListener('click', () => downloadZip(zipButton));
+    downloads.push(zipButton);
+    $('downloads').replaceChildren(...downloads);
+
+    const steps = [];
+    const step = (...parts) => {
+      const item = el('li');
+      for (const part of parts) item.append(part);
+      steps.push(item);
+    };
+    const link = (text, href) => el('a', { href, target: '_blank', rel: 'noopener', textContent: text });
+    let note = '';
+    if (local && build?.ok) {
+      note = 'It compiled. The .jar is the mod itself.';
+      step('Install ', link('Fabric Loader', 'https://fabricmc.net/use/installer/'), ` for Minecraft ${TARGET.minecraft}.`);
+      step('Put the .jar and ', link('Fabric API', 'https://modrinth.com/mod/fabric-api'), ' in your ', el('code', { textContent: '.minecraft/mods' }), ' folder.');
+      step('Start the game with the Fabric profile.');
+    } else {
+      note = state.example
+        ? 'This example is a real project. The zip has everything needed to build it.'
+        : build && !build.skipped
+          ? 'Shard AI could not get this one to compile. The project is still yours to download, or ask for a fix below.'
+          : local
+            ? `${build?.reason ?? 'It was not compiled here.'} The zip is the whole project.`
+            : 'The files were checked here but not compiled. The zip is the whole project, and turning it into a .jar takes one more step:';
+      step('Unzip it. With ', link(`JDK ${TARGET.java}`, 'https://adoptium.net'), ' installed, run ', el('code', { textContent: './gradlew build' }), ' in the folder (Windows: ', el('code', { textContent: 'gradlew.bat build' }), '). The .jar appears in ', el('code', { textContent: 'build/libs' }), '.');
+      step('No Java? Upload the folder to a GitHub repository. The Actions tab builds it and gives you the .jar to download.');
+      step('Put the .jar and ', link('Fabric API', 'https://modrinth.com/mod/fabric-api'), ' in ', el('code', { textContent: '.minecraft/mods' }), ' and start Minecraft with ', link('Fabric Loader', 'https://fabricmc.net/use/installer/'), '.');
+    }
+    $('download-note').textContent = note;
+    $('play-steps').replaceChildren(...steps);
+
+    $('problems').hidden = state.checks.length === 0;
+    $('problems').replaceChildren(...state.checks.map((text) => el('li', { textContent: text })));
+    const failed = build && !build.ok && !build.skipped && build.errors;
+    $('errors').hidden = !failed;
+    $('errors-text').textContent = failed ? build.errors : '';
+
+    // files
+    const files = buildFiles(project);
+    const select = $('file-select');
+    const previous = select.value;
+    select.replaceChildren(...files.map((file) => el('option', { value: file.path, textContent: file.path })));
+    const first = files.find((f) => f.path === previous) ?? files.find((f) => f.path.startsWith('src/main/java/')) ?? files.find((f) => f.path.endsWith('.java')) ?? files[0];
+    select.value = first?.path ?? '';
+    select.onchange = () => showFile(files, select.value);
+    showFile(files, select.value);
+    $('files-title').textContent = `Files (${files.length})`;
+  }
+
+  async function downloadZip(button) {
+    const project = state.project;
+    const files = buildFiles(project).map((file) => ({ path: `${project.id}/${file.path}`, data: file.data, executable: file.executable }));
+    const blob = new Blob([createZip(files)], { type: 'application/zip' });
+    const filename = `${project.id}.zip`;
+    if (state.env.downloads) {
+      try {
+        await state.env.downloads.save({ filename, data: blob });
+      } catch (error) {
+        if (error?.code !== 'declined') showAlert('The download could not be saved from this view. Open Shard AI in a browser on a computer and try again.');
+      }
+      return;
+    }
+    const url = URL.createObjectURL(blob);
+    const anchor = el('a', { href: url, download: filename });
+    button.after(anchor);
+    anchor.click();
+    anchor.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  }
+
+  // ---------- progress ----------
+  function showAlert(message) {
+    $('alert').textContent = message;
+    $('alert').hidden = !message;
+  }
+
+  function setSteps(active) {
+    const names = state.env.kind === 'local' && state.env.status?.java?.ok
+      ? [['write', 'Write'], ['check', 'Check'], ['build', 'Compile'], ['done', 'Ready']]
+      : [['write', 'Write'], ['check', 'Check'], ['done', 'Ready']];
+    const order = names.map(([key]) => key);
+    const key = active === 'fix' ? 'build' : active;
+    const index = order.indexOf(key);
+    $('steps').replaceChildren(
+      ...names.map(([name, label], i) => {
+        const item = el('li', { textContent: label });
+        item.dataset.state = i < index || key === 'done' ? 'done' : i === index ? 'active' : 'todo';
+        return item;
+      }),
+    );
+  }
+
+  function onEvent(event) {
+    if (event.type === 'step') {
+      setSteps(event.step);
+      $('status-text').textContent = event.message;
+    } else if (event.type === 'writing') {
+      const ticker = $('ticker');
+      ticker.replaceChildren(...event.files.map((path) => el('li', { textContent: path })));
+      ticker.scrollTop = ticker.scrollHeight;
+      if (event.current?.type === 'NOTES') $('status-text').textContent = 'Writing the notes';
+    } else if (event.type === 'build_progress') {
+      $('status-text').textContent = event.message;
+    } else if (event.type === 'checked') {
+      setSteps(state.env.kind === 'local' && state.env.status?.java?.ok ? 'build' : 'done');
+    }
+  }
+
+  function setRunning(running) {
+    state.running = running;
+    $('stop').hidden = !running;
+    $('progress').hidden = !running && $('progress').dataset.keep !== 'true';
+    refreshButtons();
+    clearInterval(state.timer);
+    if (running) {
+      state.startedAt = Date.now();
+      const tick = () => {
+        const seconds = Math.round((Date.now() - state.startedAt) / 1000);
+        $('clock').textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+      };
+      tick();
+      state.timer = setInterval(tick, 1000);
+    }
+  }
+
+  function refreshButtons() {
+    const ready = state.env.kind === 'local' || state.env.kind === 'claude';
+    $('make').disabled = !ready || state.running;
+    $('revise').disabled = !ready || state.running || !state.project;
+  }
+
+  // ---------- talking to the brain ----------
+  const SAMPLE_MESSAGES = {
+    not_granted: 'This page was not allowed to use Claude, so Shard AI cannot make mods in this view. Reload the page to be asked again.',
+    sampling_disabled: 'Claude is not available for this page on your account.',
+    capability_disabled: 'Claude is not available for this page on your account.',
+    not_declared: 'Claude is not available for this page on your account.',
+    capability_removed: 'Claude is not available for this page on your account.',
+    session_expired: 'Your Claude session expired. Sign in again, then try once more.',
+    refused: 'Claude declined this request. Try describing the mod differently.',
+    prompt_too_large: 'This mod has grown too big to send in one go. Start a new, smaller mod.',
+  };
+
+  async function claudeAsk({ system, user, onText, signal }) {
+    try {
+      const { text, truncated } = await state.env.sample(
+        [{ role: 'user', content: system }, { role: 'user', content: user }],
+        { modelTier: 'complex', cache: false, signal, onText: ({ text: soFar }) => onText?.(soFar) },
+      );
+      return { text, truncated };
+    } catch (error) {
+      const code = error?.code;
+      if (code === 'cancelled') throw new ShardError('cancelled', 'Stopped.');
+      // The connection dropped part-way: keep what arrived and let the engine ask for the rest.
+      if (code === 'upstream_error' && error.text && error.text.includes('@@@ FILE')) return { text: error.text, truncated: true };
+      if (code === 'rate_limited') {
+        throw new ShardError(code, error.reason === 'usage_limit' ? 'You have reached your Claude usage limit. Try again later.' : 'Too many requests right now. Wait a moment and try again.');
+      }
+      throw new ShardError(code ?? 'upstream_error', SAMPLE_MESSAGES[code] ?? 'Claude did not finish the answer. Try again.');
+    }
+  }
+
+  async function runLocal(mode, request, signal) {
+    const response = await fetch(mode === 'revise' ? 'api/revise' : 'api/make', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(mode === 'revise' ? { request, project: state.project } : { idea: request }),
+      signal,
+    });
+    if (!response.ok || !response.body) {
+      const body = await response.json().catch(() => ({}));
+      throw new ShardError('server', body.error ?? `The Shard AI server answered ${response.status}.`);
+    }
+    const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+    let buffer = '';
+    let result = null;
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += value;
+      const lines = buffer.split('\n');
+      buffer = lines.pop();
+      for (const line of lines) {
+        if (!line.trim()) continue;
+        const event = JSON.parse(line);
+        if (event.type === 'error') throw new ShardError(event.code, event.message);
+        if (event.type === 'done') result = event;
+        else onEvent(event);
+      }
+    }
+    if (!result) throw new ShardError('server', 'The Shard AI server stopped before the mod was finished.');
+    return result;
+  }
+
+  async function run(mode) {
+    const box = mode === 'revise' ? $('change') : $('idea');
+    const request = box.value.trim();
+    if (!request) {
+      box.focus();
+      return;
+    }
+    showAlert('');
+    $('ticker').replaceChildren();
+    $('progress').dataset.keep = 'false';
+    setSteps('write');
+    $('status-text').textContent = 'Thinking about your mod (this can take a minute or two)';
+    state.controller = new AbortController();
+    setRunning(true);
+    $('progress').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+
+    try {
+      const signal = state.controller.signal;
+      const result = state.env.kind === 'local'
+        ? await runLocal(mode, request, signal)
+        : await runShard({ mode, request, project: mode === 'revise' ? state.project : null, ask: claudeAsk, onEvent, signal });
+      state.project = result.project;
+      state.build = result.build;
+      state.checks = result.checks ?? [];
+      state.example = false;
+      if (mode === 'revise') $('change').value = '';
+      setSteps('done');
+      $('status-text').textContent = result.build?.ok ? 'Your mod is ready and compiled' : 'Your mod is ready';
+      $('progress').dataset.keep = 'true';
+      $('ticker').replaceChildren();
+      remember();
+      renderResult();
+      $('result').scrollIntoView({ block: 'start', behavior: 'smooth' });
+    } catch (error) {
+      const cancelled = error?.code === 'cancelled' || error?.name === 'AbortError';
+      if (!cancelled) showAlert(error instanceof ShardError ? error.message : `Something went wrong: ${error?.message ?? error}`);
+    } finally {
+      setRunning(false);
+    }
+  }
+
+  // Keep the last mod across a reload: making one costs time and usage.
+  function remember() {
+    try {
+      localStorage.setItem('shard:last', JSON.stringify({ project: state.project, build: state.build, checks: state.checks, idea: $('idea').value }));
+    } catch { /* storage unavailable: fine */ }
+  }
+  function recall() {
+    try {
+      const saved = JSON.parse(localStorage.getItem('shard:last') ?? 'null');
+      if (saved?.project?.id && Array.isArray(saved.project.files)) return saved;
+    } catch { /* ignore */ }
+    return null;
+  }
+
+  // ---------- start ----------
+  async function detect() {
+    if (window.claude?.use) {
+      const sample = await window.claude.use('sample');
+      if (sample) return { kind: 'claude', sample, downloads: await window.claude.use('downloads') };
+      return { kind: 'none' };
+    }
+    try {
+      const response = await fetch('api/status', { signal: AbortSignal.timeout(4000) });
+      const status = response.ok ? await response.json() : null;
+      if (status?.shard) return { kind: 'local', status };
+    } catch { /* no local server */ }
+    return { kind: 'none' };
+  }
+
+  function describeEnvironment() {
+    const env = state.env;
+    const brain = $('chip-brain');
+    const compiler = $('chip-compiler');
+    if (env.kind === 'local') {
+      brain.textContent = env.status.key ? `Claude · ${env.status.model}` : 'No API key set';
+      brain.className = `chip ${env.status.key ? 'on' : 'off'}`;
+      compiler.hidden = false;
+      compiler.textContent = env.status.java.ok ? `Compiles with Java ${env.status.java.version}` : `No JDK ${TARGET.java}: not compiled`;
+      compiler.className = `chip ${env.status.java.ok ? 'on' : 'off'}`;
+      $('hint').textContent = env.status.key ? '' : 'Set ANTHROPIC_API_KEY and restart Shard AI to make mods.';
+      $('footer').textContent = `Mods are saved in ${env.status.modsDir}. Making a mod uses your Anthropic API key.`;
+    } else if (env.kind === 'claude') {
+      brain.textContent = 'Runs on your Claude';
+      brain.className = 'chip on';
+      $('hint').textContent = 'The first time, Claude asks if this page may use your account.';
+      $('footer').textContent = 'Making a mod uses your own Claude usage. Mods are checked here but compiled on your computer or on GitHub.';
+    } else {
+      brain.textContent = 'Not connected';
+      brain.className = 'chip off';
+      $('hint').textContent = 'Shard AI is not connected to Claude here. Start it with "npm start" in the shard-ai folder.';
+      $('footer').textContent = '';
+    }
+    refreshButtons();
+  }
+
+  paint($('logo'), LOGO);
+  $('chip-target').textContent = `Minecraft ${TARGET.minecraft} · Fabric`;
+  $('ideas').replaceChildren(
+    ...IDEAS.map((idea) => {
+      const button = el('button', { className: 'idea', type: 'button', textContent: idea });
+      button.addEventListener('click', () => {
+        $('idea').value = idea;
+        $('idea').focus();
+      });
+      return button;
+    }),
+  );
+  $('make').addEventListener('click', () => run('create'));
+  $('revise').addEventListener('click', () => run('revise'));
+  $('stop').addEventListener('click', () => state.controller?.abort());
+  $('idea').addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && (event.metaKey || event.ctrlKey) && !$('make').disabled) run('create');
+  });
+
+  const saved = recall();
+  if (saved) {
+    Object.assign(state, { project: saved.project, build: saved.build ?? null, checks: saved.checks ?? [], example: false });
+    $('idea').value = saved.idea ?? '';
+  } else {
+    state.project = applyReply(null, parseReply(EXAMPLE_REPLY)).project;
+    $('idea').placeholder = `Describe it like you would to a friend. Example: ${EXAMPLE_IDEA}`;
+  }
+  renderResult();
+
+  state.env = await detect();
+  describeEnvironment();
+  renderResult();
+</script>

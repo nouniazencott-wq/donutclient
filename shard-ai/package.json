@@ -1,0 +1,22 @@
+{
+  "name": "shard-ai",
+  "version": "0.1.0",
+  "description": "Shard AI: describe a Minecraft mod in plain words and get a complete, buildable Fabric mod.",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "bin": {
+    "shard": "bin/shard.js"
+  },
+  "scripts": {
+    "start": "node server/server.js",
+    "make": "node bin/shard.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0"
+  }
+}
