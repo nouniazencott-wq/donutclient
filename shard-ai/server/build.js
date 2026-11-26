@@ -2,8 +2,10 @@
 // real compiler errors and hand you a finished .jar.
 
 import { spawn } from 'node:child_process';
-import { chmod, mkdir, readdir, rm, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { buildJar, jarName } from '../core/jar.js';
 import { buildFiles } from '../core/scaffold.js';
 import { TARGET } from '../core/versions.js';
 
@@ -157,14 +159,30 @@ export async function buildProject(project, directory, { onProgress, signal } = 
 }
 
 export const SAVE_FILE = 'shard-project.json';
+const VENDORED_FABRIC_API = join(dirname(fileURLToPath(import.meta.url)), '..', 'vendor', 'fabric-api.b64.txt');
+
+/** Fabric API bytes for bundling into instant mods, or null if scripts/make-vendor.mjs has not been run. */
+export async function vendoredFabricApi() {
+  const text = await readFile(VENDORED_FABRIC_API, 'utf8').catch(() => null);
+  return text ? new Uint8Array(Buffer.from(text, 'base64')) : null;
+}
 
 /**
- * Make sure a finished run is on disk: the project files (if the build step
- * did not already write them) and a JSON copy Shard AI can reopen to change
- * the mod later.
+ * Make sure a finished run is on disk, plus a JSON copy Shard AI can reopen to
+ * change the mod later. An instant mod becomes its .jar right here (no Gradle);
+ * a Java project is written out unless the build step already did.
  */
 export async function saveResult(result, directory) {
-  if (!result.build || result.build.skipped) await writeProject(result.project, directory);
-  await writeFile(join(directory, SAVE_FILE), JSON.stringify(result.project, null, 2));
+  const project = result.project;
+  await mkdir(directory, { recursive: true });
+  if (project.kind === 'instant') {
+    const fabricApi = await vendoredFabricApi();
+    await writeFile(join(directory, jarName(project)), buildJar(project, { fabricApi }));
+    await writeFile(join(directory, 'mod.json'), project.files.find((file) => file.path === 'mod.json')?.content ?? '');
+    result.build = { ...result.build, bundlesFabricApi: Boolean(fabricApi) };
+  } else if (!result.build || result.build.skipped) {
+    await writeProject(project, directory);
+  }
+  await writeFile(join(directory, SAVE_FILE), JSON.stringify(project, null, 2));
   return directory;
 }

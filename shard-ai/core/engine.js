@@ -12,7 +12,8 @@
 
 import { parsePartialReply, parseReply } from './format.js';
 import { applyReply, lint, normalizeProject, ShardError } from './project.js';
-import { continuePrompt, createPrompt, fixPrompt, proofreadPrompt, revisePrompt, SYSTEM_PROMPT } from './prompt.js';
+import { jarName } from './jar.js';
+import { continuePrompt, createPrompt, fixPrompt, proofreadPrompt, revisePrompt, systemPromptFor } from './prompt.js';
 
 const MAX_CONTINUATIONS = 2;
 const MAX_CHECK_ROUNDS = 2;
@@ -48,9 +49,9 @@ function progressReporter(onEvent, phase) {
   };
 }
 
-async function askModel({ ask, user, onEvent, signal, phase }) {
+async function askModel({ ask, kind, user, onEvent, signal, phase }) {
   const report = progressReporter(onEvent, phase);
-  const reply = await ask({ system: SYSTEM_PROMPT, user, onText: (text) => report(text), signal });
+  const reply = await ask({ system: systemPromptFor(kind), user, onText: (text) => report(text), signal });
   if (signal?.aborted) throw new ShardError('cancelled', 'Stopped.');
   report(reply.text, true);
   return reply;
@@ -72,21 +73,28 @@ function mergeReply(project, reply, onEvent, options) {
  * @param {object} [options.project]   existing project (revise)
  * @param {boolean} [options.cheats]   build a single-player-only cheat mod
  * @param {boolean} [options.proofread] have the model re-read its work when no compiler is available
+ * @param {'instant'|'java'} [options.kind] instant: a described mod that becomes a .jar with no compiler (default);
+ *                                         java: a full source project. A change keeps the kind the mod already has.
  */
-export async function runShard({ mode, request, project = null, cheats = false, proofread = false, ask, build = null, onEvent = () => {}, signal }) {
+export async function runShard({ mode, request, project = null, cheats = false, proofread = false, kind = 'instant', ask, build = null, onEvent = () => {}, signal }) {
   const text = String(request ?? '').trim();
   if (!text) throw new ShardError('empty', mode === 'revise' ? 'Say what you want to change.' : 'Describe the mod you want.');
   if (text.length > MAX_IDEA_LENGTH) throw new ShardError('too_long', `Keep it under ${MAX_IDEA_LENGTH} characters.`);
   if (mode === 'revise' && !project) throw new ShardError('no_project', 'There is no mod to change yet.');
 
   const cheatMode = Boolean(cheats || project?.cheats);
-  const mergeOptions = { cheats: cheatMode };
   const base = mode === 'revise' ? { ...normalizeProject(project), cheats: cheatMode } : null;
+  const modKind = base ? base.kind : kind === 'java' ? 'java' : 'instant';
+  const instant = modKind === 'instant';
+  const mergeOptions = { cheats: cheatMode, kind: modKind };
+  // An instant mod needs no compiler and no proofreading: its description is checked completely.
+  if (instant) build = null;
 
   // 1. Write
   onEvent({ type: 'step', step: 'write', message: mode === 'revise' ? 'Reworking the mod' : 'Designing and writing the mod' });
   let reply = await askModel({
     ask,
+    kind: modKind,
     user: mode === 'revise' ? revisePrompt(base, text) : createPrompt(text, { cheats: cheatMode }),
     onEvent,
     signal,
@@ -101,13 +109,13 @@ export async function runShard({ mode, request, project = null, cheats = false, 
   // 2. Finish a reply that hit the length limit
   for (let round = 0; reply.truncated && !merged.complete && round < MAX_CONTINUATIONS; round++) {
     onEvent({ type: 'step', step: 'write', message: 'Big mod: writing the rest of the files' });
-    reply = await askModel({ ask, user: continuePrompt(text, current, merged.dropped), onEvent, signal, phase: 'write' });
+    reply = await askModel({ ask, kind: modKind, user: continuePrompt(text, current, merged.dropped), onEvent, signal, phase: 'write' });
     merged = mergeReply(current, reply, onEvent, mergeOptions);
     current = merged.project;
   }
 
   const send = async (user, phase) => {
-    const fixReply = await askModel({ ask, user, onEvent, signal, phase });
+    const fixReply = await askModel({ ask, kind: modKind, user, onEvent, signal, phase });
     const fixed = mergeReply(current, fixReply, onEvent, mergeOptions);
     current = fixed.project;
     return fixed.changed.length > 0;
@@ -138,7 +146,7 @@ export async function runShard({ mode, request, project = null, cheats = false, 
   let report = await checkAndFix();
 
   // 4a. No compiler here: have the model proofread its own work once.
-  if (proofread && !build) {
+  if (proofread && !build && !instant) {
     onEvent({ type: 'step', step: 'proofread', message: 'Proofreading the code against the Minecraft reference' });
     if (await send(proofreadPrompt(current), 'proofread')) report = await checkAndFix();
   }
@@ -164,7 +172,9 @@ export async function runShard({ mode, request, project = null, cheats = false, 
   const result = {
     project: current,
     checks: lint(current).errors,
-    build: buildResult
+    build: instant
+      ? { ok: report.errors.length === 0, instant: true, skipped: false, reason: null, errors: report.errors.length ? report.errors.join('\n') : null, jarName: jarName(current) }
+      : buildResult
       ? {
           ok: Boolean(buildResult.ok),
           skipped: Boolean(buildResult.skipped),

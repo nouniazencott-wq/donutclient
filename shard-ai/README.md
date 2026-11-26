@@ -1,8 +1,8 @@
 # Shard AI
 
-Describe a Minecraft mod in plain words. Shard AI writes the whole mod: Java
-code, recipes, loot tables, world generation, even the pixel-art textures, as
-a ready-to-build Fabric project for **Minecraft 26.3**.
+Describe a Minecraft mod in plain words. Shard AI designs it, draws the
+pixel-art textures and hands you a finished `.jar` for **Minecraft 26.3**
+(Fabric). No Java to install, nothing to compile.
 
 ```
 "A storm crystal ore that drops storm shards, and a storm staff
@@ -12,13 +12,38 @@ a ready-to-build Fabric project for **Minecraft 26.3**.
    storm_crystal-1.0.0.jar   ← drop it in your mods folder
 ```
 
-When a JDK is installed, Shard AI also compiles the mod, reads any compiler
-errors, fixes them itself and hands you the finished `.jar`.
+## How a web page can make a .jar
+
+Every mod Shard AI makes is built around the same **pre-compiled engine**
+([`engine/`](engine/)). The AI does not write Java. It writes one small file,
+`mod.json`, that describes the mod (items, blocks, mobs, commands, keys, HUD,
+and what happens when) and draws the textures as text grids. Then, in the
+browser or in Node:
+
+1. The description is checked completely ([`core/definition.js`](core/definition.js)).
+   Anything the engine does not know is sent back to the AI to fix.
+2. Every resource file a mod needs (names, models, loot tables, tags, recipes,
+   ore generation) is generated from the description, from templates that were
+   verified on a real server. The AI never writes those formats.
+3. The engine's class files are renamed into the mod's own package
+   (`shardmods.<mod id>`), so several Shard AI mods can be installed together.
+4. Everything is zipped into the `.jar` ([`core/jar.js`](core/jar.js)).
+   Fabric API can be placed inside the jar too, so the player needs nothing else.
+
+At game start the engine reads `shard_mod.json` from its own jar and creates
+the mod from it.
+
+Because nothing is compiled, the result cannot have compile errors, and making a
+mod takes one short AI reply instead of thousands of lines of Java.
 
 ## Run it
 
-You need [Node.js 20+](https://nodejs.org) and an Anthropic API key
-(create one at <https://platform.claude.com>).
+**Inside Claude:** the page in `web/` is published as an artifact. It runs on
+your Claude account and builds the `.jar` in the page. (Pages there may only
+save certain file types, so the `.jar` arrives inside a small zip.)
+
+**On your computer:** you need [Node.js 20+](https://nodejs.org) and an
+Anthropic API key (create one at <https://platform.claude.com>).
 
 ```bash
 cd shard-ai
@@ -36,18 +61,10 @@ export ANTHROPIC_API_KEY=sk-ant-...
 npm start
 ```
 
-Open <http://localhost:4747>, type an idea, press **Make my mod**.
-
-The same page also runs as a site inside Claude (published as an artifact),
-where it uses your Claude account instead of an API key. There it cannot
-compile, so it proofreads its own code instead and gives you the project.
+Open <http://localhost:4747>, type an idea, press **Make my mod**, then
+**Download mod (.jar)**.
 
 On Windows PowerShell, set the key with `$env:ANTHROPIC_API_KEY = "sk-ant-..."`.
-
-To get compiled `.jar` files, install [JDK 25](https://adoptium.net) as well
-(Minecraft 26.x needs it). Without it you still get the complete project and
-can build it later with `./gradlew build`, or upload it to GitHub and let the
-included workflow build it.
 
 ### From the terminal
 
@@ -63,40 +80,52 @@ node bin/shard.js change fire_sword "make the fireballs bigger"
 node bin/shard.js --cheats "press F to fly in survival"
 ```
 
-Mods are written to `shard-ai/mods/<mod_id>/` (change with `--out <dir>`,
-skip compiling with `--no-build`).
+The `.jar` is written to `shard-ai/mods/<mod_id>/` (change with `--out <dir>`).
+
+### Playing a mod
+
+1. Install [Fabric Loader](https://fabricmc.net/use/installer/) for Minecraft
+   26.3. This is needed once; Minecraft cannot load any mod without a loader.
+2. Put the `.jar` in `.minecraft/mods`. If Fabric API was not put inside the
+   jar, add [Fabric API](https://modrinth.com/mod/fabric-api) next to it.
+3. Start the game with the Fabric profile.
 
 ### Settings
 
 | Variable | Default | What it does |
 |---|---|---|
 | `ANTHROPIC_API_KEY` | none | Your key. Making a mod spends API credit. |
-| `SHARD_MODEL` | `claude-opus-5-5` | Which Claude model writes the mod. |
+| `SHARD_MODEL` | `claude-opus-5-5` | Which Claude model designs the mod. |
 | `SHARD_EFFORT` | `high` | How hard it thinks: `low`, `medium`, `high`, `xhigh`, `max`. |
-| `SHARD_JAVA_HOME` | `JAVA_HOME`, then `java` on PATH | The JDK used to compile mods. |
 | `SHARD_MODS_DIR` | `./mods` | Where finished mods are saved. |
 | `PORT` | `4747` | Port for the web app. |
+| `SHARD_JAVA_HOME` | `JAVA_HOME`, then `java` on PATH | Only for Java source mode: the JDK that compiles. |
 
-A typical mod is one request of roughly 15,000 tokens in and 8,000 to 25,000
-out, plus a smaller request for each fix round. The instructions are cached, so
-fix rounds are cheap. Refusal fallback is switched on: if the model's safety
-filter wrongly declines a harmless idea (say, a TNT cannon), the API retries it
-on another model instead of failing.
+Refusal fallback is switched on: if the model's safety filter wrongly declines
+a harmless idea (say, a TNT cannon), the API retries it on another model.
 
-## What it makes
+## What the mods can do
 
-Good at: items, tools, weapons, armor, food, blocks, ores and their world
-generation, recipes, loot, commands, abilities and events, status effects,
-enchantments, keybinds, HUD overlays, simple screens, mobs that reuse a vanilla
-model, game rules, saved per-player data.
+Items, tools, weapons, armor, food, blocks, ores and their world generation,
+mobs based on vanilla ones (zombie, husk, skeleton, spider, creeper, cow, pig,
+chicken) with their own stats, size and drops, custom status effects, recipes,
+commands, key bindings, HUD text, saved per-player numbers and places, and
+reactions to things that happen: right-click, hit, break, kill, take damage,
+every tick. About forty actions are available (lightning, explosions,
+projectiles, teleporting, effects, spawning, particles, sounds, running any
+Minecraft command, and so on); the full list is in
+[`core/prompt-instant.js`](core/prompt-instant.js).
 
-Not possible from text alone: new sounds, new 3D mob models or animations,
-structures. For those it builds the closest thing that works and tells you.
+Not possible: new mob shapes or animations, new sounds, custom screens,
+structures, new dimensions.
 
-It will not write mods that read your account session, open their own
-internet connections or run other programs. That rule is also enforced in
-code: if such a call shows up in what the model wrote, Shard AI refuses to
-hand the mod over.
+### Java source mode
+
+Tick "Give me Java source code instead" (or pass `--java`) to get a full
+Fabric source project instead of a jar. It can do anything Java can, but it has
+to be compiled: Shard AI does that itself when JDK 25 is installed (and fixes
+its own compile errors); otherwise it proofreads the code and you build it with
+`./gradlew build` or the included GitHub workflow.
 
 ### Single-player cheats
 
@@ -106,65 +135,44 @@ instant mining, an ore finder, seeing mobs through walls. Shard AI does not make
 cheats for playing against other people, and the mode is built so its mods
 cannot be used that way:
 
-- `fabric.mod.json` marks the mod client-only, so a dedicated server refuses
-  to load it (checked on a real 26.3 server).
-- Two lock classes, `SinglePlayerOnly` and `SinglePlayerOnlyClient`, are
-  generated into every cheat mod. They are true only inside your own
-  single-player world: false on servers you join and from the moment a world
-  is opened to LAN.
-- The model may not write or replace those classes, and the file check rejects
-  any cheat code that has handlers but never asks the lock.
+- The mod is marked client-only, so a dedicated server refuses to load it
+  (checked on a real 26.3 server).
+- The engine carries a lock. In a cheat mod, nothing at all runs unless the
+  game is the player's own single-player world: not on servers they join, and
+  not once a world is opened to LAN.
+- The lock is set by the app, never by the AI's description, and the flight
+  and god-mode actions do not exist outside locked mods.
 - With the mode off, a cheat request is declined with a pointer to the switch.
   Typing the mode marker into the idea box does nothing.
 - Once a mod is a cheat mod it stays locked through every later change.
 
 Anything aimed at online play (getting around anti-cheat, packet tricks,
-duplication exploits) is declined in every mode.
-
-## How it works
-
-1. **Write.** Your idea goes to Claude together with Shard AI's instructions:
-   a modding reference for exactly this Minecraft version
-   ([`core/knowledge.js`](core/knowledge.js)) and one complete example mod.
-   Minecraft's API changes a lot between versions and most tutorials describe
-   older ones, so every signature in that reference was taken from the real
-   26.3 jars, compiled, and run on a test server.
-2. **Check.** The reply is parsed into files and checked without a compiler:
-   valid JSON, packages match folders, client code is not in server code, every
-   model points at a texture that exists, no APIs that were removed in 26.3.
-   Problems go back to Claude to fix.
-3. **Compile, or proofread.** With a JDK present, the project is built with
-   Gradle and compiler errors go back to Claude, up to three rounds. Without
-   one (the site inside Claude, or no JDK installed), Claude re-reads its own
-   work against the reference once instead.
-4. **Hand over.** You get the `.jar`, the full project, and notes on how to
-   find and use everything in game.
-
-The build files (`build.gradle`, `fabric.mod.json`, mixin config, Gradle
-wrapper) never come from the model. They are generated from a template that is
-known to build, and the model can only write inside `src/`.
+duplication exploits) is declined in every mode, and no mod may read your
+account session, open its own internet connections or run other programs.
 
 ## Code map
 
 ```
-core/            runs in both Node and the browser, no dependencies
-  engine.js      the write → check → compile → fix loop
-  prompt.js      Shard AI's instructions and the messages it sends
-  knowledge.js   verified Minecraft 26.3 + Fabric reference
-  example.js     the worked example mod (also a test fixture)
-  format.js      the reply format and its parser
-  project.js     project model, path rules, static checks
-  scaffold.js    Gradle + fabric.mod.json + README + GitHub workflow
-  png.js         text pixel grid → PNG
-  zip.js         project → .zip
-  versions.js    the Minecraft / Fabric / Gradle versions it targets
-server/
-  claude.js      the Claude API call (Anthropic SDK, streaming)
-  build.js       writes the project and runs Gradle
-  server.js      local web app
-bin/shard.js     command line
-web/index.html   the site: create, live waiting screen, recipes, pixel editor, my mods, guide
-test/            node --test
+core/                 runs in both Node and the browser, no dependencies
+  engine.js           the loop: write → check → (compile or proofread) → fix
+  prompt-instant.js   instructions for instant mods: the mod.json reference
+  definition.js       checks mod.json and generates every resource from it
+  jar.js              renames the engine classes and packs the .jar
+  engine-classes.js   GENERATED: the compiled engine, as base64
+  example-instant.js  the worked example mod (also a test fixture)
+  prompt.js, knowledge.js, example.js, scaffold.js, wrapper.js
+                      Java source mode: instructions, the verified 26.3
+                      modding reference, and the Gradle project template
+  format.js           the reply format and its parser
+  project.js          project model, path rules, static checks
+  png.js, zip.js      text pixel grid → PNG, files → zip
+  versions.js         the Minecraft / Fabric / Gradle versions targeted
+engine/               the engine's Java source (a Fabric mod, built with Gradle)
+server/               Claude API call, Gradle runner, local web app
+bin/shard.js          command line
+web/index.html        the site: create, waiting screen, recipes, pixel editor, my mods, guide
+scripts/              make-engine.mjs, make-vendor.mjs, make-wrapper.mjs
+test/                 node --test
 ```
 
 ## Tests
@@ -173,20 +181,50 @@ test/            node --test
 npm test
 ```
 
-The slow test that really builds the example mod with Gradle is off by default:
+The slow tests that compile Java source projects with Gradle are off by default:
 
 ```bash
 SHARD_TEST_BUILD=1 npm test
 ```
 
+## Working on the engine
+
+The engine is compiled once and shipped as class files, so changing it needs
+JDK 25:
+
+```bash
+cd engine && ./gradlew compileJava compileClientJava
+```
+
+```bash
+node scripts/make-engine.mjs
+```
+
+```bash
+node scripts/make-vendor.mjs
+```
+
+The first packs the classes into `core/engine-classes.js`. The second copies
+Fabric API (Apache-2.0) into `vendor/` so it can be placed inside jars; that
+folder is not committed.
+
+The engine, the checker (`core/definition.js`) and the AI's reference
+(`core/prompt-instant.js`) must agree on every section, field, action and
+condition. `test/fixtures.js` has a mod that uses all of them. To check the
+engine for real, build that mod's jar, put it in the `mods` folder of a Fabric
+server, and start the server with `-Dshard.selftest=1`: the engine runs every
+action list once with a stand-in player and logs
+`[shard-selftest] ... N action lists run, 0 problems`.
+
 ## Moving to a newer Minecraft version
 
-1. Update the numbers in [`core/versions.js`](core/versions.js) from
-   <https://fabricmc.net/develop>.
-2. Run `SHARD_TEST_BUILD=1 npm test`. If the example mod stops compiling, the
-   API moved: fix `core/example.js`, then update the matching lines in
-   `core/knowledge.js` and the "removed in this version" list in
-   `core/project.js`.
-3. If the Gradle version changed, regenerate the wrapper:
+1. Update the numbers in [`core/versions.js`](core/versions.js) and
+   `engine/gradle.properties` from <https://fabricmc.net/develop>.
+2. Rebuild the engine (above) and fix what the compiler reports; rerun the
+   self-test on a server of that version.
+3. For Java source mode: run `SHARD_TEST_BUILD=1 npm test` and update
+   `core/example.js`, `core/knowledge.js` and the removed-API list in
+   `core/project.js` where the API moved.
+4. If the Gradle version changed, regenerate the wrapper:
    `gradle wrapper --gradle-version <version>` in an empty folder, then
    `node scripts/make-wrapper.mjs <that folder>`.

@@ -1,0 +1,45 @@
+// The Shard engine: one pre-compiled Fabric mod that reads a mod description
+// (shard_mod.json) and turns it into items, blocks, mobs, commands and so on.
+//
+// It is compiled here once. `node ../scripts/make-engine.mjs` then copies the
+// class files into ../core/engine-classes.js, and Shard AI packs them into
+// every instant .jar it makes (renaming the package per mod).
+plugins {
+    id 'net.fabricmc.fabric-loom' version "${loom_version}"
+}
+
+version = '1'
+group = 'shardmods'
+
+base {
+    archivesName = 'shard-engine'
+}
+
+loom {
+    splitEnvironmentSourceSets()
+
+    mods {
+        "shard_dev" {
+            sourceSet sourceSets.main
+            sourceSet sourceSets.client
+        }
+    }
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+}
+
+tasks.withType(JavaCompile).configureEach {
+    it.options.release = 25
+    it.options.encoding = "UTF-8"
+    // No debug tables: the classes are shipped inside every generated mod.
+    it.options.debugOptions.debugLevel = "lines"
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_25
+    targetCompatibility = JavaVersion.VERSION_25
+}

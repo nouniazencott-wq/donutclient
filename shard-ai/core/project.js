@@ -4,6 +4,7 @@
 //
 //   { id, name, description, notes, files: [{ path, kind: 'text'|'texture', content }] }
 
+import { lintInstant } from './definition.js';
 import { textureToPng } from './png.js';
 
 const ROOTS = ['src/main/java/', 'src/client/java/', 'src/main/resources/', 'src/client/resources/'];
@@ -40,10 +41,19 @@ export function sanitizeModId(value) {
   return id;
 }
 
-/** Normalise a model-supplied path, or return null if it must not be written. */
-export function sanitizePath(raw, kind = 'text') {
+// An instant mod is one description file plus textures; nothing else is accepted.
+const INSTANT_PATH = /^(mod\.json|icon\.png|textures\/(item|block)\/[a-z0-9_]{1,60}\.png)$/;
+
+/**
+ * Normalise a model-supplied path, or return null if it must not be written.
+ * `projectKind` is 'java' (a full source project) or 'instant' (a description).
+ */
+export function sanitizePath(raw, kind = 'text', projectKind = 'java') {
   if (typeof raw !== 'string') return null;
   const path = raw.trim().replace(/\\/g, '/').replace(/^\.\//, '').replace(/\/{2,}/g, '/');
+  if (projectKind === 'instant') {
+    return INSTANT_PATH.test(path) && (kind === 'texture') === path.endsWith('.png') ? path : null;
+  }
   if (!path || path.length > 240 || path.startsWith('/') || /(^|\/)\.\.?(\/|$)/.test(path)) return null;
   if (!/^[A-Za-z0-9_./$-]+$/.test(path)) return null;
   if (!ROOTS.some((root) => path.startsWith(root))) return null;
@@ -57,18 +67,19 @@ export function sanitizePath(raw, kind = 'text') {
  * Merge a parsed reply into a project (or start a new one).
  * Returns {project, warnings, changed}.
  */
-export function applyReply(previous, parsed, { cheats = false } = {}) {
+export function applyReply(previous, parsed, { cheats = false, kind = 'java' } = {}) {
+  const projectKind = previous?.kind ?? (kind === 'instant' ? 'instant' : 'java');
   const warnings = [];
   const changed = [];
   const files = new Map((previous?.files ?? []).map((file) => [file.path, file]));
 
   for (const raw of parsed.deletes ?? []) {
-    const path = sanitizePath(raw, raw.endsWith('.png') ? 'texture' : 'text');
+    const path = sanitizePath(raw, raw.endsWith('.png') ? 'texture' : 'text', projectKind);
     if (path && files.delete(path)) changed.push(path);
   }
 
   for (const file of parsed.files ?? []) {
-    const path = sanitizePath(file.path, file.kind);
+    const path = sanitizePath(file.path, file.kind, projectKind);
     if (!path) {
       warnings.push(`Skipped a file Shard AI is not allowed to write: ${String(file.path).slice(0, 120)}`);
       continue;
@@ -92,6 +103,7 @@ export function applyReply(previous, parsed, { cheats = false } = {}) {
     notes: parsed.notes || previous?.notes || '',
     // Once a cheat mod, always a cheat mod: the lock never comes off in a later change.
     cheats: Boolean(previous?.cheats || cheats),
+    kind: projectKind,
     files: [...files.values()].sort((a, b) => a.path.localeCompare(b.path)),
   };
   return { project, warnings, changed };
@@ -109,7 +121,7 @@ export function normalizeProject(raw) {
   const { project } = applyReply(
     null,
     { meta: { id: raw.id, name: raw.name, description: raw.description }, files, deletes: [], notes: typeof raw.notes === 'string' ? raw.notes : '' },
-    { cheats: Boolean(raw.cheats) },
+    { cheats: Boolean(raw.cheats), kind: raw.kind === 'instant' ? 'instant' : 'java' },
   );
   if (!project.files.length) throw new ShardError('bad_project', 'That project has no files Shard AI can use.');
   return project;
@@ -206,6 +218,7 @@ const splitId = (value, fallbackNamespace = 'minecraft') => {
  * worth one more round with the model; the other two are hard stops.
  */
 export function lint(project) {
+  if (project.kind === 'instant') return lintInstant(project);
   const errors = [];
   const safety = [];
   const paths = new Set(project.files.map((file) => file.path));

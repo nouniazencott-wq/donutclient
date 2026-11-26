@@ -299,7 +299,7 @@
   <main id="route-create" class="stack">
     <section class="panel pad hero" id="composer" aria-labelledby="headline">
       <h1 id="headline">Say it. <em>Shard AI builds it.</em></h1>
-      <p class="lede" id="lede">Describe a Minecraft mod in your own words. Shard AI writes the code, the recipes and the pixel-art textures, checks its work, and hands you a complete mod project.</p>
+      <p class="lede" id="lede">Describe a Minecraft mod in your own words. Shard AI designs it, draws the pixel-art textures, checks its work, and hands you a finished .jar to drop into your mods folder.</p>
 
       <div class="modes" role="group" aria-label="What kind of mod">
         <button class="mode" id="mode-normal" aria-pressed="true">
@@ -326,7 +326,8 @@
       <div class="go">
         <button class="btn primary big" id="make" disabled>Make my mod</button>
         <button class="btn" id="surprise" type="button">Surprise me</button>
-        <label class="check" id="proof-wrap"><input type="checkbox" id="proof" checked> Proofread it (takes longer, fewer mistakes)</label>
+        <label class="check" id="java-wrap"><input type="checkbox" id="java"> Give me Java source code instead (advanced)</label>
+        <label class="check" id="proof-wrap" hidden><input type="checkbox" id="proof" checked> Proofread it (takes longer, fewer mistakes)</label>
         <span class="hint" id="hint"></span>
       </div>
     </section>
@@ -412,7 +413,7 @@
       </div>
     </div>
     <div class="shelf" id="shelf"></div>
-    <p class="muted">Each project .zip contains a <code>shard-project.json</code>. Open that file here to bring a mod back on any device.</p>
+    <p class="muted">Use "Save project file" on a mod to keep a copy. Open that file here to bring the mod back on any device.</p>
   </main>
 
   <!-- GUIDE -->
@@ -427,8 +428,9 @@
 
 <script type="module">
   import { runShard, ShardError } from './core/engine.js';
-  import { EXAMPLE_REPLY } from './core/example.js';
+  import { INSTANT_EXAMPLE_REPLY } from './core/example-instant.js';
   import { parseReply } from './core/format.js';
+  import { buildJar, buildJarBundle, jarEntries, jarName, jarResources } from './core/jar.js';
   import { parseTexture } from './core/png.js';
   import { applyReply, normalizeProject } from './core/project.js';
   import { buildFiles } from './core/scaffold.js';
@@ -495,6 +497,9 @@
     running: false,
     controller: null,
     category: null,
+    runKind: 'instant',      // what the run in progress is making
+    bundle: true,            // put Fabric API inside downloaded jars
+    fabricApiOffered: false, // is a copy of Fabric API available to bundle?
   };
   const project = () => state.entry?.project ?? null;
 
@@ -512,15 +517,36 @@
   };
 
   // ---------- reading a project ----------
+  // A mod is either "instant" (a description that becomes a .jar right here) or a
+  // Java source project. Both are read through the same jar-style paths.
+  const isInstant = () => project().kind === 'instant';
   const fileOf = (path) => project().files.find((file) => file.path === path) ?? null;
-  const jsonOf = (path) => { try { return JSON.parse(fileOf(path)?.content ?? 'null'); } catch { return null; } };
-  const assets = () => `src/main/resources/assets/${project().id}/`;
+  let resourceCache = { project: null, map: new Map() };
+  function resources() {
+    const p = project();
+    if (resourceCache.project === p) return resourceCache.map;
+    const map = new Map();
+    try {
+      if (p.kind === 'instant') {
+        for (const file of jarResources(p)) if (typeof file.data === 'string') map.set(file.path, file.data);
+      } else {
+        for (const file of p.files) if (file.kind === 'text' && file.path.startsWith('src/main/resources/')) map.set(file.path.slice(19), file.content);
+      }
+    } catch { /* a broken description simply has no resources to show */ }
+    resourceCache = { project: p, map };
+    return map;
+  }
+  const jsonOf = (path) => { try { return JSON.parse(resources().get(path) ?? 'null'); } catch { return null; } };
+  const assets = () => `assets/${project().id}/`;
+  /** The drawn grid of a texture, by its name under textures/ ("item/storm_shard"). */
+  const gridOf = (name) => fileOf(isInstant() ? `textures/${name}.png` : `src/main/resources/assets/${project().id}/textures/${name}.png`)?.content ?? null;
+  const iconGrid = (p) => p.files.find((file) => file.kind === 'texture' && /(^|\/)icon\.png$/.test(file.path))?.content ?? null;
   const titleCase = (name) => name.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 
   function textureSource(reference) {
     if (typeof reference !== 'string') return null;
     const [namespace, path] = reference.includes(':') ? reference.split(':') : ['minecraft', reference];
-    return namespace === project().id ? (fileOf(`${assets()}textures/${path}.png`)?.content ?? null) : null;
+    return namespace === project().id ? gridOf(path) : null;
   }
   // What an item or block looks like, as a canvas (or null for vanilla things).
   function iconFor(id) {
@@ -535,7 +561,7 @@
     }
     const item = jsonOf(`${assets()}models/item/${name}.json`);
     const layer = item?.textures?.layer0 ?? `${project().id}:item/${name}`;
-    return textureCanvas(textureSource(layer)) ?? textureCanvas(fileOf(`${assets()}textures/block/${name}.png`)?.content);
+    return textureCanvas(textureSource(layer)) ?? textureCanvas(gridOf(`block/${name}`));
   }
   function displayName(id) {
     const [namespace, name] = id.replace(/^#/, '').split(':').length > 1 ? id.replace(/^#/, '').split(':') : ['minecraft', id.replace(/^#/, '')];
@@ -600,10 +626,10 @@
   }
 
   function recipesView() {
-    const prefix = `src/main/resources/data/${project().id}/recipe/`;
+    const prefix = `data/${project().id}/recipe/`;
     const cards = [];
-    for (const file of project().files.filter((f) => f.path.startsWith(prefix) && f.path.endsWith('.json'))) {
-      const recipe = jsonOf(file.path);
+    for (const path of [...resources().keys()].filter((key) => key.startsWith(prefix) && key.endsWith('.json'))) {
+      const recipe = jsonOf(path);
       if (!recipe?.result) continue;
       const type = String(recipe.type ?? '').replace('minecraft:', '');
       const result = typeof recipe.result === 'string' ? { id: recipe.result } : recipe.result;
@@ -708,7 +734,7 @@
     });
     const commit = () => {
       file.content = gridText(size, pixels);
-      state.entry.build = state.entry.build?.ok ? { ...state.entry.build, ok: false, skipped: true, reason: 'You edited a texture, so the compiled .jar is out of date.' } : state.entry.build;
+      if (!isInstant() && state.entry.build?.ok) state.entry.build = { ...state.entry.build, ok: false, skipped: true, reason: 'You edited a texture, so the compiled .jar is out of date.' };
       persist();
       const preview = gallery.querySelector('[aria-pressed="true"] canvas');
       if (preview) paint(preview, file.content);
@@ -776,23 +802,30 @@
   }
 
   function codeView() {
-    const files = buildFiles(project());
+    const instant = isInstant();
+    const files = instant ? jarEntries(project()) : buildFiles(project());
     const groups = [
+      ['The mod, described', (p) => p === 'shard_mod.json'],
       ['Mod code', (p) => p.endsWith('.java')],
-      ['Recipes, loot, tags', (p) => p.includes('/resources/data/')],
-      ['Models and names', (p) => p.includes('/resources/assets/') && !p.endsWith('.png')],
+      ['Recipes, loot, tags', (p) => p.startsWith('data/') || p.includes('/resources/data/')],
+      ['Models and names', (p) => (p.startsWith('assets/') || p.includes('/resources/assets/')) && !p.endsWith('.png')],
       ['Textures', (p) => p.endsWith('.png')],
-      ['Build files', () => true],
+      ['Engine (pre-built)', (p) => p.endsWith('.class')],
+      [instant ? 'Jar files' : 'Build files', () => true],
     ];
     const seen = new Set();
-    if (!files.some((f) => f.path === state.file)) state.file = (project().files.find((f) => f.path.startsWith('src/main/java/')) ?? project().files.find((f) => f.path.endsWith('.java')) ?? files[0]).path;
+    if (!files.some((f) => f.path === state.file)) {
+      state.file = instant ? 'shard_mod.json' : (project().files.find((f) => f.path.startsWith('src/main/java/')) ?? project().files.find((f) => f.path.endsWith('.java')) ?? files[0]).path;
+    }
+    // The drawn grid behind a .png, whichever kind of project it is.
+    const drawn = (path) => fileOf(path) ?? fileOf(path.replace(`assets/${project().id}/`, ''));
     const tree = el('div', { className: 'tree' });
     const wrap = el('div', { className: 'code-wrap' });
     const show = (path) => {
       state.file = path;
       for (const button of tree.querySelectorAll('button')) button.setAttribute('aria-current', String(button.dataset.path === path));
       const file = files.find((f) => f.path === path);
-      const source = fileOf(path);
+      const source = drawn(path);
       const body = el('pre', { className: 'code' });
       if (source?.kind === 'texture') body.textContent = source.content;
       else if (typeof file.data !== 'string') body.textContent = `(binary file, ${file.data.length.toLocaleString()} bytes)`;
@@ -833,14 +866,14 @@
   function renderHead() {
     const p = project();
     const build = state.entry.build;
-    $('mod-kicker').textContent = state.example ? 'Example: what a finished mod looks like' : 'Your mod';
+    $('mod-kicker').textContent = state.example ? 'Example: a real mod you can download and play' : 'Your mod';
     $('mod-name').textContent = p.name;
     $('mod-description').textContent = p.description;
-    const icon = p.files.find((f) => f.kind === 'texture' && f.path.endsWith('/icon.png'));
-    if (!icon || !paint($('mod-icon'), icon.content)) paint($('mod-icon'), ART.logo);
-    const badges = [pill(`${p.files.length} files`)];
+    if (!paint($('mod-icon'), iconGrid(p))) paint($('mod-icon'), ART.logo);
+    const badges = [pill(p.kind === 'instant' ? `${p.files.filter((f) => f.kind === 'texture').length} textures` : `${p.files.length} files`)];
     if (p.cheats) badges.push(pill('Single-player only', 'hot'));
-    if (build?.ok) badges.push(pill('Compiled', 'ok'));
+    if (p.kind === 'instant') badges.push(build && !build.ok ? pill('Needs a fix', 'warn') : pill('Ready to play', 'ok'));
+    else if (build?.ok) badges.push(pill('Compiled', 'ok'));
     else if (build && !build.skipped) badges.push(pill('Compile errors', 'warn'));
     else if (!state.example) badges.push(pill('Checked, not compiled', 'warn'));
     $('badges').replaceChildren(...badges);
@@ -858,20 +891,51 @@
     const p = project();
     const local = state.env.kind === 'local';
     const build = state.entry.build;
-    const downloads = [];
-    if (local && build?.ok) downloads.push(el('a', { className: 'btn primary', href: `api/jar/${p.id}`, download: build.jarName ?? `${p.id}.jar`, textContent: 'Download .jar' }));
-    const zipButton = el('button', { className: downloads.length ? 'btn' : 'btn primary', type: 'button', textContent: 'Download project' });
-    zipButton.addEventListener('click', downloadZip);
-    downloads.push(zipButton);
-    $('downloads').replaceChildren(...downloads);
-
     const step = (...parts) => el('li', {}, el('span', {}, ...parts));
     const link = (text, href) => el('a', { href, target: '_blank', rel: 'noopener', textContent: text });
     const fabric = () => link('Fabric Loader', 'https://fabricmc.net/use/installer/');
     const api = () => link('Fabric API', 'https://modrinth.com/mod/fabric-api');
+    const mods = () => el('code', { textContent: '.minecraft/mods' });
+    const downloads = [];
     let note;
     let steps;
-    if (local && build?.ok) {
+    if (p.kind === 'instant') {
+      const zipped = Boolean(state.env.downloads);
+      const jarButton = el('button', { className: 'btn primary', type: 'button', textContent: 'Download mod (.jar)' });
+      jarButton.addEventListener('click', () => downloadJar(jarButton));
+      downloads.push(jarButton);
+      const bundle = el('input', { type: 'checkbox', id: 'bundle', checked: state.bundle });
+      bundle.addEventListener('change', () => { state.bundle = bundle.checked; renderSide(); });
+      const keep = el('button', { className: 'btn small', type: 'button', textContent: 'Save project file' });
+      keep.title = 'A small file you can open again under My mods, on any device';
+      keep.addEventListener('click', saveProjectFile);
+      downloads.push(keep);
+      if (state.fabricApiOffered) downloads.push(el('label', { className: 'check' }, bundle, 'Put Fabric API inside the .jar (2 MB bigger, nothing else to download)'));
+      const inside = state.fabricApiOffered && state.bundle;
+      note = build && !build.ok
+        ? 'Shard AI found problems it could not fix by itself. Ask for a fix below, then download.'
+        : zipped ? 'Your mod is finished. This page can only save .zip files, so the .jar comes inside a small zip.'
+        : 'Your mod is finished: one .jar, ready for the mods folder.';
+      steps = [
+        step('Have ', fabric(), ` for Minecraft ${TARGET.minecraft} installed. You only do this once.`),
+        zipped
+          ? step('Open the zip you downloaded and put the .jar from it', ...(inside ? [] : [' and ', api()]), ' into ', mods(), '.')
+          : step('Put the .jar', ...(inside ? [] : [' and ', api()]), ' into ', mods(), '.'),
+        step('Start Minecraft with the Fabric profile and play.'),
+      ];
+    } else if (local && build?.ok) {
+      downloads.push(el('a', { className: 'btn primary', href: `api/jar/${p.id}`, download: build.jarName ?? `${p.id}.jar`, textContent: 'Download .jar' }));
+    }
+    if (p.kind !== 'instant') {
+      const zipButton = el('button', { className: downloads.length ? 'btn' : 'btn primary', type: 'button', textContent: 'Download project' });
+      zipButton.addEventListener('click', downloadZip);
+      downloads.push(zipButton);
+    }
+    $('downloads').replaceChildren(...downloads);
+
+    if (p.kind === 'instant') {
+      // note and steps are set above
+    } else if (local && build?.ok) {
       note = 'It compiled. The .jar is the finished mod.';
       steps = [step('Install ', fabric(), ` for Minecraft ${TARGET.minecraft}.`), step('Put the .jar and ', api(), ' in ', el('code', { textContent: '.minecraft/mods' }), '.'), step('Start the game with the Fabric profile.')];
     } else {
@@ -892,7 +956,7 @@
     const checks = state.entry.checks ?? [];
     $('problems').hidden = checks.length === 0;
     $('problems').replaceChildren(...checks.map((text) => el('li', { textContent: text })));
-    const failed = build && !build.ok && !build.skipped && build.errors;
+    const failed = p.kind !== 'instant' && build && !build.ok && !build.skipped && build.errors;
     $('errors').hidden = !failed;
     $('errors-text').textContent = failed ? build.errors : '';
 
@@ -906,6 +970,68 @@
     }));
     $('history').replaceChildren(...(state.entry.history ?? []).slice(-4).map((text) => el('li', { textContent: text })));
     refreshButtons();
+  }
+
+  function saveBlob(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const anchor = el('a', { href: url, download: filename });
+    document.body.append(anchor);
+    anchor.click();
+    anchor.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  }
+
+  // Fabric API, to tuck inside the jar so the player has nothing else to fetch. Loaded once, on first use.
+  let fabricApiPromise = null;
+  function loadFabricApi() {
+    fabricApiPromise ??= fetch('vendor/fabric-api.b64.txt')
+      .then((response) => (response.ok ? response.text() : null))
+      .then((text) => {
+        if (!text) return null;
+        const binary = atob(text.trim());
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+        return bytes;
+      })
+      .catch(() => null);
+    return fabricApiPromise;
+  }
+
+  async function downloadJar(button) {
+    const p = project();
+    const label = button.textContent;
+    button.disabled = true;
+    button.textContent = 'Packing…';
+    try {
+      const fabricApi = state.fabricApiOffered && state.bundle ? await loadFabricApi() : null;
+      if (state.fabricApiOffered && state.bundle && !fabricApi) {
+        state.fabricApiOffered = false;
+        showAlert('Fabric API could not be loaded here, so this .jar needs Fabric API next to it in the mods folder.');
+      }
+      if (state.env.downloads) {
+        // The Claude viewer only lets a page save certain file types, and .jar is not one of them.
+        await state.env.downloads.save({ filename: `${p.id}-mod.zip`, data: new Blob([buildJarBundle(p, { fabricApi })], { type: 'application/zip' }) });
+      } else {
+        saveBlob(new Blob([buildJar(p, { fabricApi })], { type: 'application/java-archive' }), jarName(p));
+      }
+    } catch (error) {
+      if (error?.code !== 'declined') showAlert(error instanceof ShardError ? error.message : 'The download could not be saved from this view. Open Shard AI in a browser on a computer and try again.');
+    } finally {
+      button.disabled = false;
+      button.textContent = label;
+      renderSide();
+    }
+  }
+
+  async function saveProjectFile() {
+    const p = project();
+    const text = JSON.stringify(p, null, 2) + '\n';
+    try {
+      if (state.env.downloads) await state.env.downloads.save({ filename: `${p.id}-project.json`, data: text });
+      else saveBlob(new Blob([text], { type: 'application/json' }), `${p.id}-project.json`);
+    } catch (error) {
+      if (error?.code !== 'declined') showAlert('The project file could not be saved from this view.');
+    }
   }
 
   async function downloadZip() {
@@ -972,8 +1098,8 @@
     $('lockline').hidden = !on;
     $('headline').replaceChildren(on ? 'Cheat in ' : 'Say it. ', el('em', { textContent: on ? 'your own world.' : 'Shard AI builds it.' }));
     $('lede').textContent = on
-      ? 'Describe the cheat you want for your own worlds. Shard AI writes it as a mod with a built-in lock, so it only ever works in single-player.'
-      : 'Describe a Minecraft mod in your own words. Shard AI writes the code, the recipes and the pixel-art textures, checks its work, and hands you a complete mod project.';
+      ? 'Describe the cheat you want for your own worlds. Shard AI builds it as a .jar with a built-in lock, so it only ever works in single-player.'
+      : 'Describe a Minecraft mod in your own words. Shard AI designs it, draws the pixel-art textures, checks its work, and hands you a finished .jar to drop into your mods folder.';
     $('idea').placeholder = on ? 'Press F to fly in survival mode, with a message that says when it is on.' : 'A sword that shoots fireballs when I right-click, with a 3 second cooldown.';
     $('make').textContent = on ? 'Make my cheat mod' : 'Make my mod';
     state.category = null;
@@ -1010,6 +1136,9 @@
   const forge = { stage: 'think', progress: 0, target: 0, files: 0, textures: new Map(), started: 0, clockTimer: null, tipTimer: null, frame: 0 };
 
   function stageList() {
+    if (state.runKind === 'instant') {
+      return [['think', 'Thinking it through'], ['code', 'Designing the mod'], ['art', 'Drawing textures'], ['check', 'Checking every part'], ['pack', 'Packing the .jar'], ['done', 'Ready']];
+    }
     const compile = state.env.kind === 'local' && state.env.status?.java?.ok;
     const proof = !compile && $('proof').checked;
     return [['think', 'Thinking it through'], ['code', 'Writing the code'], ['art', 'Drawing textures'], ['check', 'Checking every file'],
@@ -1024,7 +1153,7 @@
       item.dataset.state = key === 'done' || i < index ? 'done' : i === index ? 'active' : 'todo';
       return item;
     }));
-    const base = { think: 0.04, code: 0.12, art: 0.55, check: 0.72, proofread: 0.8, build: 0.86, done: 1 }[key] ?? 0;
+    const base = { think: 0.04, code: 0.12, art: 0.55, check: 0.72, proofread: 0.8, build: 0.86, pack: 0.92, done: 1 }[key] ?? 0;
     forge.target = Math.max(forge.target, base);
     $('meter').style.width = `${Math.round(forge.target * 100)}%`;
   }
@@ -1245,7 +1374,9 @@
     const box = mode === 'revise' ? $('change') : $('idea');
     const request = box.value.trim();
     if (!request) { box.focus(); return; }
-    const options = { cheats: mode === 'revise' ? Boolean(project().cheats || state.cheats) : state.cheats, proofread: $('proof').checked };
+    const kind = mode === 'revise' ? (project().kind ?? 'java') : $('java').checked ? 'java' : 'instant';
+    const options = { cheats: mode === 'revise' ? Boolean(project().cheats || state.cheats) : state.cheats, proofread: $('proof').checked, kind };
+    state.runKind = kind;
     showAlert('');
     state.controller = new AbortController();
     state.running = true;
@@ -1276,6 +1407,13 @@
       state.tab = 'overview';
       if (mode === 'revise') $('change').value = '';
       persist();
+      if (result.project.kind === 'instant') {
+        // Build the jar once now, so a problem shows up here and not at download time.
+        setStage('pack');
+        $('now').textContent = 'Packing your .jar';
+        await new Promise((resolve) => setTimeout(resolve, 350));
+        if (!state.entry.checks.length) buildJar(result.project);
+      }
       setStage('done');
     } catch (error) {
       const code = error?.code;
@@ -1314,7 +1452,7 @@
       return;
     }
     $('shelf').replaceChildren(...entries.map((entry) => {
-      const icon = entry.project.files.find((f) => f.kind === 'texture' && f.path.endsWith('/icon.png'));
+      const icon = { content: iconGrid(entry.project) };
       const open = el('button', { className: 'btn small primary', type: 'button', textContent: 'Open' });
       open.addEventListener('click', () => { openEntry(entry); go('create'); $('result').scrollIntoView({ block: 'start' }); });
       const remove = el('button', { className: 'btn small danger', type: 'button', textContent: 'Delete' });
@@ -1328,7 +1466,7 @@
         el('div', { className: 'top-row' }, el('div', { className: 'slot' }, textureCanvas(icon?.content ?? ART.logo)),
           el('div', { style: 'min-width:0' }, el('h3', { textContent: entry.project.name }), el('span', { className: 'muted', textContent: new Date(entry.madeAt).toLocaleDateString() }))),
         el('p', { textContent: entry.project.description }),
-        el('div', { className: 'pills' }, pill(`${entry.project.files.length} files`), entry.project.cheats ? pill('Single-player only', 'hot') : null),
+        el('div', { className: 'pills' }, pill(entry.project.kind === 'instant' ? 'Ready-to-play .jar' : 'Java project'), entry.project.cheats ? pill('Single-player only', 'hot') : null),
         el('div', { className: 'row' }, open, remove));
     }));
   }
@@ -1342,7 +1480,7 @@
       openEntry(entry);
       go('create');
     } catch {
-      showAlert('That file is not a Shard AI project. Look for shard-project.json inside a mod you downloaded.');
+      showAlert('That file is not a Shard AI project. Use a file made with "Save project file".');
       go('create');
     }
   }
@@ -1353,24 +1491,25 @@
     const list = (...items) => el('ul', {}, ...items.map((parts) => el('li', {}, ...[].concat(parts))));
     const link = (text, href) => el('a', { href, target: '_blank', rel: 'noopener', textContent: text });
     $('guide').replaceChildren(
-      card('1. Get the .jar', el('p', { textContent: 'The download is the whole mod project. A .jar is that project built into one file.' }), list(
-        ['With Java: install ', link(`JDK ${TARGET.java}`, 'https://adoptium.net'), ', unzip, and run ', el('code', { textContent: './gradlew build' }), ' in the folder (Windows: ', el('code', { textContent: 'gradlew.bat build' }), ').'],
-        ['Without Java: put the folder in a GitHub repository. The Actions tab builds it and offers the .jar as a download.'],
-        ['The first build downloads Minecraft and takes a few minutes.'])),
-      card('2. Install Fabric', list(
-        ['Run the ', link('Fabric installer', 'https://fabricmc.net/use/installer/'), ` and pick Minecraft ${TARGET.minecraft}.`],
-        ['Download ', link('Fabric API', 'https://modrinth.com/mod/fabric-api'), ' for the same version.'])),
+      card('1. Download your mod', el('p', { textContent: 'Press "Download mod (.jar)" on your mod. Shard AI builds the finished .jar right in this page: no Java, no other tools.' }), list(
+        ['Inside Claude the .jar arrives inside a small zip, because pages here may only save zips. Open the zip and take the .jar out.'],
+        ['Leave "Put Fabric API inside the .jar" ticked and you need nothing else for the mod.'])),
+      card('2. Install Fabric once', list(
+        ['Minecraft needs a mod loader to run any mod. Run the ', link('Fabric installer', 'https://fabricmc.net/use/installer/'), ` and pick Minecraft ${TARGET.minecraft}.`],
+        ['You only do this one time. After that every Shard AI mod just works.'])),
       card('3. Play', list(
-        ['Put your mod .jar and Fabric API in the ', el('code', { textContent: 'mods' }), ' folder inside ', el('code', { textContent: '.minecraft' }), '.'],
+        ['Put the .jar in the ', el('code', { textContent: 'mods' }), ' folder inside ', el('code', { textContent: '.minecraft' }), ' (on Windows: type %appdata% in the file explorer bar).'],
         ['Start Minecraft with the Fabric profile.'],
-        ['Open the Overview and Recipes tabs of your mod to see how to find and craft everything.'])),
+        ['The Overview and Recipes tabs of your mod show how to find and craft everything. In creative mode it has its own tab.'])),
     );
     const faq = [
-      ['Why do I not get a .jar straight away?', 'Building a .jar needs Java and the Minecraft game files, which a web page cannot run. Shard AI checks and proofreads the code here instead. If you run Shard AI on your own computer (it is in the shard-ai folder of the project), it compiles the mod and fixes compile errors by itself.'],
-      ['What are single-player cheats?', 'Mods like flying, god mode or an ore finder for your own worlds. Shard AI builds a lock into every one of them: they turn off on multiplayer servers and when you open a world to LAN, and they cannot be installed on a server at all. Shard AI does not make cheats for playing against other people.'],
-      ['The mod does not compile. Now what?', 'Paste the error into "Change something" and ask Shard AI to fix it. Minecraft modding changes between versions and a web page cannot test-compile, so now and then a detail is off.'],
+      ['How can a web page make a .jar?', 'Every Shard AI mod is built around the same pre-made engine. The AI writes a description of your mod (items, blocks, mobs, what happens when) and draws the textures; the page packs those together with the engine into a .jar. Nothing has to be compiled, so there is nothing to install.'],
+      ['What can these mods do?', 'Items, tools, armor, food, blocks, ores, mobs based on vanilla ones, recipes, commands, keys, HUD text, and reactions to things that happen (right-click, hit, break, kill, every second). Brand-new mob shapes, new sounds and custom screens are not possible.'],
+      ['What are single-player cheats?', 'Mods like flying, god mode or an ore finder for your own worlds. They carry a lock: the whole mod switches off on multiplayer servers and when you open a world to LAN, and a server will not load it at all. Shard AI does not make cheats for playing against other people.'],
+      ['Something in my mod is not right. Now what?', 'Write what is wrong in "Change something" and Shard AI updates the mod. You can also repaint textures yourself in the Textures tab.'],
       ['Which Minecraft version are the mods for?', `Minecraft ${TARGET.minecraft} with Fabric. They will not load on other versions or on Forge.`],
-      ['Where are my mods kept?', 'In this browser, under My mods. The project download also contains a shard-project.json that you can open here on any device.'],
+      ['Can I get Java source code instead?', 'Yes: tick "Give me Java source code instead" before making the mod. You then get a full project to build yourself with Java installed. It can do more, but nothing here can compile it for you.'],
+      ['Where are my mods kept?', 'In this browser, under My mods. "Save project file" gives you a copy you can open again on any device.'],
     ];
     $('faq').replaceChildren(...faq.map(([question, answer]) => el('details', {}, el('summary', { textContent: question }), el('p', { textContent: answer }))));
   }
@@ -1446,26 +1585,36 @@
       compiler.hidden = false;
       compiler.textContent = env.status.java.ok ? `Compiles with Java ${env.status.java.version}` : `No JDK ${TARGET.java}`;
       compiler.className = `pill ${env.status.java.ok ? 'ok' : 'warn'}`;
-      $('proof-wrap').hidden = env.status.java.ok;
+      state.fabricApiOffered = Boolean(env.status.bundlesFabricApi);
       $('hint').textContent = env.status.key ? '' : 'Set ANTHROPIC_API_KEY and restart Shard AI to make mods.';
-      $('footer').textContent = `Compiled mods are saved in ${env.status.modsDir}. Making a mod uses your Anthropic API key.`;
+      $('footer').textContent = `Mods are also saved in ${env.status.modsDir}. Making a mod uses your Anthropic API key.`;
     } else if (env.kind === 'claude') {
       brain.textContent = 'Runs on your Claude';
       brain.className = 'pill ok';
       $('hint').textContent = 'The first time, Claude asks if this page may use your account.';
-      $('footer').textContent = 'Making a mod uses your own Claude usage. Mods are checked and proofread here, then compiled on your computer or on GitHub.';
+      state.fabricApiOffered = true;
+      $('footer').textContent = 'Making a mod uses your own Claude usage. The .jar is built right here in the page.';
     } else {
       brain.textContent = 'Not connected';
       brain.className = 'pill warn';
       $('hint').textContent = 'Shard AI is not connected to Claude here. Open it inside Claude, or start it with "npm start" in the shard-ai folder.';
     }
+    updateOptions();
     refreshButtons();
+  }
+  // Proofreading only matters for Java source that nothing here can compile.
+  function updateOptions() {
+    const compiles = state.env.kind === 'local' && state.env.status?.java?.ok;
+    $('proof-wrap').hidden = !$('java').checked || compiles;
   }
   function loadStart() {
     const entries = library.all();
     const current = entries.find((entry) => entry.key === store.get('shard:current', null)) ?? entries[0];
     if (current) openEntry(current);
-    else openEntry({ key: 'example', project: applyReply(null, parseReply(EXAMPLE_REPLY)).project, build: null, checks: [], idea: '', madeAt: 0, history: [] }, true);
+    else {
+      const example = applyReply(null, parseReply(INSTANT_EXAMPLE_REPLY), { kind: 'instant' }).project;
+      openEntry({ key: 'example', project: example, build: { ok: true, instant: true, jarName: jarName(example) }, checks: [], idea: '', madeAt: 0, history: [] }, true);
+    }
   }
 
   paint($('logo'), ART.logo);
@@ -1479,6 +1628,7 @@
   $('revise').addEventListener('click', () => run('revise'));
   $('stop').addEventListener('click', () => state.controller?.abort());
   $('ore').addEventListener('click', mine);
+  $('java').addEventListener('change', updateOptions);
   $('surprise').addEventListener('click', () => {
     const all = Object.values(ideaSet()).flat();
     $('idea').value = all[Math.floor(Math.random() * all.length)];

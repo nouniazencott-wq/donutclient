@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "shard_dev",
+  "version": "1",
+  "name": "Shard Engine (dev)",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["shardmods.shard_dev.ShardEngine"],
+    "client": ["shardmods.shard_dev.ShardEngineClient"]
+  },
+  "depends": { "fabricloader": ">=0.20.1", "minecraft": "~26.3", "java": ">=25", "fabric-api": "*" }
+}

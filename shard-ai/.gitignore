@@ -2,3 +2,6 @@ node_modules/
 # Mods you make are yours, not part of this repo.
 mods/
 .env
+
+# Fabric API copy for bundling into mods; regenerate with scripts/make-vendor.mjs
+vendor/

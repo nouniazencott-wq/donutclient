@@ -15,7 +15,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { runShard, ShardError } from '../core/engine.js';
 import { sanitizeModId } from '../core/project.js';
 import { TARGET } from '../core/versions.js';
-import { buildProject, findJava, saveResult } from './build.js';
+import { buildProject, findJava, saveResult, vendoredFabricApi } from './build.js';
 import { createClaudeAsk, DEFAULT_MODEL, hasCredentialsInEnv } from './claude.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -83,13 +83,15 @@ export function createShardServer({
 
     try {
       // With a JDK the compiler is the judge; without one, the model proofreads instead.
+      const kind = body.kind === 'java' ? 'java' : 'instant';
       const java = await findJava();
-      const canBuild = java.ok && body.compile !== false;
+      const canBuild = kind === 'java' && java.ok && body.compile !== false;
       const result = await runShard({
         mode,
         request: mode === 'revise' ? body.request : body.idea,
         project: mode === 'revise' ? body.project : null,
         cheats: body.cheats === true,
+        kind,
         proofread: !canBuild && body.proofread !== false,
         ask,
         build: canBuild ? (project, options) => build(project, join(modsDir, project.id), options) : null,
@@ -97,7 +99,7 @@ export function createShardServer({
         onEvent: (event) => event.type !== 'done' && emit(event),
         signal: controller.signal,
       });
-      if (!canBuild) {
+      if (!canBuild && result.project.kind !== 'instant') {
         const reason = java.version
           ? `Found Java ${java.version}, but Minecraft ${TARGET.minecraft} mods need JDK ${TARGET.java}, so it was not compiled.`
           : `No JDK ${TARGET.java} on this computer, so it was not compiled.`;
@@ -133,6 +135,11 @@ export function createShardServer({
       return send(res, 200, await readFile(join(root, 'core', coreFile[1])), 'text/javascript; charset=utf-8');
     }
 
+    if (req.method === 'GET' && path === '/vendor/fabric-api.b64.txt') {
+      const text = await readFile(join(root, 'vendor', 'fabric-api.b64.txt')).catch(() => null);
+      return text ? send(res, 200, text, 'text/plain; charset=utf-8', { 'cache-control': 'max-age=86400' }) : send(res, 404, { error: 'Fabric API is not vendored. Run: node scripts/make-vendor.mjs' });
+    }
+
     if (req.method === 'GET' && path === '/api/status') {
       const java = await findJava();
       return send(res, 200, {
@@ -141,14 +148,20 @@ export function createShardServer({
         model: process.env.SHARD_MODEL || DEFAULT_MODEL,
         key: hasCredentialsInEnv(),
         java: { ok: java.ok, version: java.version },
+        bundlesFabricApi: Boolean(await vendoredFabricApi()),
         modsDir,
       });
     }
 
     const jar = /^\/api\/jar\/([a-z0-9_]+)$/.exec(path);
     if (req.method === 'GET' && jar && sanitizeModId(jar[1]) === jar[1]) {
-      const file = join(modsDir, jar[1], 'build', 'libs', `${jar[1]}-1.0.0.jar`);
-      const info = await stat(file).catch(() => null);
+      // Instant mods sit next to their project; compiled Java projects under build/libs.
+      let file = join(modsDir, jar[1], `${jar[1]}-1.0.0.jar`);
+      let info = await stat(file).catch(() => null);
+      if (!info) {
+        file = join(modsDir, jar[1], 'build', 'libs', `${jar[1]}-1.0.0.jar`);
+        info = await stat(file).catch(() => null);
+      }
       if (!info) return send(res, 404, { error: 'That mod has not been compiled yet.' });
       res.writeHead(200, {
         'content-type': 'application/java-archive',
@@ -196,7 +209,8 @@ export async function start(options = {}) {
   console.log(`\n  Shard AI is running:  http://localhost:${port}\n`);
   console.log(`  Target    Minecraft ${TARGET.minecraft} (Fabric), Java ${TARGET.java}`);
   console.log(`  Claude    ${hasCredentialsInEnv() ? 'API key found' : 'no ANTHROPIC_API_KEY set: mods cannot be made until you set one'}`);
-  console.log(`  Compiler  ${java.ok ? `Java ${java.version} found: mods are compiled and auto-fixed` : `no JDK ${TARGET.java} found: you get the project, but it is not compiled here`}`);
+  console.log(`  Mods      ready-to-play .jar files, no Java needed${(await vendoredFabricApi()) ? ', Fabric API included' : ''}`);
+  console.log(`  Java mode ${java.ok ? `Java ${java.version} found: source projects are compiled and auto-fixed` : `no JDK ${TARGET.java} found: source projects are written but not compiled`}`);
   console.log('\n  Press Ctrl+C to stop.\n');
   return app;
 }

@@ -7,6 +7,7 @@
 
 import { EXAMPLE_IDEA, EXAMPLE_REPLY } from './example.js';
 import { serializeProject } from './format.js';
+import { INSTANT_SYSTEM_PROMPT } from './prompt-instant.js';
 import { KNOWLEDGE } from './knowledge.js';
 import { TARGET } from './versions.js';
 
@@ -152,6 +153,9 @@ Reply:
 
 ${EXAMPLE_REPLY}`;
 
+/** The fixed instructions for a kind of mod: 'instant' (description + engine) or 'java' (source project). */
+export const systemPromptFor = (kind) => (kind === 'instant' ? INSTANT_SYSTEM_PROMPT : SYSTEM_PROMPT);
+
 const CHEAT_LINE = 'MODE: single-player cheats';
 const modeLine = (cheats) => (cheats ? `${CHEAT_LINE}\n\n` : '');
 
@@ -179,7 +183,11 @@ The player wants a change:
 
 ${clean(request)}
 
-Reply with only the files that change (plus DELETE lines for files to remove), then NOTES for the whole mod, then END.`;
+${
+    project.kind === 'instant'
+      ? 'Reply with mod.json in full if anything in it changes, any textures that are new or redrawn (plus DELETE lines for textures to remove), then NOTES for the whole mod, then END.'
+      : 'Reply with only the files that change (plus DELETE lines for files to remove), then NOTES for the whole mod, then END.'
+  }`;
 }
 
 /** Ask for fixes after the compiler or the static checks found problems. */
@@ -196,7 +204,11 @@ ${where}
 
 ${problems}
 
-Fix every problem. The modding reference in your instructions matches this exact Minecraft version, so trust it over older habits; if an API you used does not exist, switch to one shown in the reference. Reply with only the files that change (plus DELETE lines for files to remove), then NOTES for the whole mod, then END.`;
+${
+    project.kind === 'instant'
+      ? 'Fix every problem. Use only the sections, fields, actions and conditions listed in your instructions. Reply with mod.json in full, any textures that are new or redrawn, then NOTES for the whole mod, then END.'
+      : 'Fix every problem. The modding reference in your instructions matches this exact Minecraft version, so trust it over older habits; if an API you used does not exist, switch to one shown in the reference. Reply with only the files that change (plus DELETE lines for files to remove), then NOTES for the whole mod, then END.'
+  }`;
 }
 
 /** A second look when there is no compiler to catch mistakes. */
