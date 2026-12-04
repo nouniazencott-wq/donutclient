@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Donut Client Download</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: a mod download page, playful but tidy
+   IDEA the box art of a bakery treat: chocolate glaze ground, pink frosting, sprinkles
+   PICTURE a large pixel-art donut drawn block by block, sprinkles seeded
+   COLOUR chocolate #2b1913 ground, frosting pink #ff6fae, dough #e8b77a, cream ink
+   TYPE Pixelify Sans display + Rubik text
+   LAYOUT laptop: title, buttons left, donut right; phone: title, donut, buttons */
+:root{color-scheme:dark;--bg:#2b1913;--bg2:#3a231a;--ink:#fff3e6;--mute:#d9bfa8;--pink:#ff6fae;--pink2:#ff9cc9;--dough:#e8b77a;--line:#5a3a2c}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Rubik,system-ui,sans-serif;overflow-x:clip}
+a{color:var(--pink2)}
+.band{padding-block:clamp(28px,4vw,64px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:center}
+h1{font:700 clamp(40px,7vw,76px)/1.02 "Pixelify Sans",Rubik,sans-serif;letter-spacing:-.01em;margin:0 0 14px;color:var(--ink)}
+h2{font:700 clamp(26px,3.4vw,36px)/1.1 "Pixelify Sans",Rubik,sans-serif;margin:0 0 18px}
+.lead{font-size:18px;color:var(--mute);max-width:34em;margin:0 0 26px}
+.btns{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:16px}
+.btn{display:inline-flex;align-items:center;gap:10px;min-height:52px;padding:0 22px;border-radius:10px;font-weight:700;font-size:17px;text-decoration:none;border:2px solid transparent;transition:transform .12s}
+.btn:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.btn:hover{transform:translateY(-2px)}
+.dl{background:var(--pink);color:#2b1913;box-shadow:0 5px 0 #c4407f}
+.dl:active{transform:translateY(3px);box-shadow:0 2px 0 #c4407f}
+.sec{border-color:var(--dough);color:var(--dough)}
+.meta{font-size:14px;color:var(--mute);display:flex;flex-wrap:wrap;gap:6px 18px}
+.meta b{color:var(--ink);font-weight:500;white-space:nowrap}
+.fig{position:relative;aspect-ratio:1/1;max-width:460px;width:100%;justify-self:center}
+.fig svg{position:absolute;inset:0;width:100%;height:100%}
+.bob{animation:bob 3.2s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-.6px)}}
+@media(prefers-reduced-motion:reduce){.bob{animation:none}.btn{transition:none}}
+.alt{background:var(--bg2)}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;list-style:none;margin:0;padding:0;counter-reset:s}
+.steps li{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:20px 20px 18px;counter-increment:s}
+.steps li::before{content:counter(s);display:grid;place-items:center;width:38px;height:38px;border-radius:8px;background:var(--dough);color:#2b1913;font:700 20px "Pixelify Sans",sans-serif;margin-bottom:12px}
+.steps h3{margin:0 0 6px;font-size:18px}
+.steps p{margin:0;color:var(--mute)}
+.cols{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:clamp(24px,4vw,48px);align-items:start}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:500;color:var(--mute);font-size:14px}
+td:first-child{font-weight:500;white-space:nowrap}
+td.d{color:var(--mute)}
+kbd{display:inline-block;font:600 13px Rubik,sans-serif;padding:3px 8px;border-radius:6px;background:var(--ink);color:#2b1913;box-shadow:0 2px 0 var(--dough);white-space:nowrap}
+.legend{display:grid;gap:10px;margin:0 0 18px;padding:0;list-style:none}
+.legend li{display:flex;gap:12px;align-items:center}
+.sw{flex:none;width:26px;height:26px;border-radius:5px;border:2px solid}
+.panel{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:20px}
+code{font:14px ui-monospace,Menlo,monospace;background:#00000040;padding:2px 6px;border-radius:5px;overflow-wrap:anywhere}
+.cmds{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.cmds li{display:flex;flex-wrap:wrap;gap:4px 10px}
+.cmds span{color:var(--mute)}
+.note{margin-top:18px;padding:14px 16px;border-left:4px solid var(--pink);background:#ff6fae14;border-radius:6px;color:var(--mute)}
+footer{color:var(--mute);font-size:14px}
+footer .wrap{display:flex;flex-wrap:wrap;gap:10px 28px;justify-content:space-between}
+.hash{font:13px ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
+@media(max-width:820px){.cols{grid-template-columns:minmax(0,1fr)}.steps{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.hero{grid-template-columns:minmax(0,1fr)}.fig{order:1;max-width:300px}.hero .txt{display:contents}.hero h1{order:0}.hero .lead{order:0}.hero .btns{order:2}.hero .meta{order:3}.btn{flex:1 1 100%;justify-content:center}table{font-size:14px}th,td{padding:8px 4px}td:first-child{white-space:normal}}
+</style>
+</head>
+<body>
+
+<header class="band">
+  <div class="wrap hero">
+    <div class="txt">
+      <h1>Donut Client</h1>
+      <p class="lead">A sweet Fabric client for Minecraft 26.2: click menu, clean HUD, zoom, fullbright and a schematic build guide for DonutSMP builds.</p>
+      <div class="btns">
+        <a class="btn dl" id="dl" href="https://github.com/nouniazencott-wq/donutclient/raw/ccr-62e4a168-n46wft/dist/donutclient-0.1.0.jar">
+          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v11m0 0-5-5m5 5 5-5M3 17h14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Download .jar
+        </a>
+        <a class="btn sec" href="https://modrinth.com/mod/fabric-api">Get Fabric API</a>
+      </div>
+      <div class="meta">
+        <span>Version <b>0.1.0</b></span>
+        <span>Minecraft <b>26.2</b></span>
+        <span>Loader <b>Fabric 0.19.5+</b></span>
+        <span>Size <b>57 KB</b></span>
+        <span>Java <b>25</b></span>
+      </div>
+    </div>
+    <div class="fig" aria-label="Pixel art donut with pink frosting and sprinkles" role="img">
+      <svg id="donut" viewBox="0 0 24 26" shape-rendering="crispEdges"></svg>
+    </div>
+  </div>
+</header>
+
+<section class="band alt">
+  <div class="wrap">
+    <h2>Install in three steps</h2>
+    <ol class="steps">
+      <li><h3>Install Fabric</h3><p>Run the <a href="https://fabricmc.net/use/installer/">Fabric installer</a> and choose Minecraft 26.2.</p></li>
+      <li><h3>Add the mods</h3><p>Put <code>donutclient-0.1.0.jar</code> and Fabric API for 26.2 in your <code>.minecraft/mods</code> folder.</p></li>
+      <li><h3>Play</h3><p>Start the Fabric profile and press <kbd>Right Shift</kbd> in game to open the menu.</p></li>
+    </ol>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap cols">
+    <div>
+      <h2>What's inside</h2>
+      <table>
+        <thead><tr><th>Module</th><th>Key</th><th>What it does</th></tr></thead>
+        <tbody id="mods"></tbody>
+      </table>
+      <p class="d" style="color:var(--mute);font-size:14px;margin-top:12px">Change any key in Options → Controls → Donut Client Modules.</p>
+    </div>
+    <div>
+      <h2>Schematic guide</h2>
+      <div class="panel">
+        <ul class="legend" id="legend"></ul>
+        <ul class="cmds" id="cmds"></ul>
+        <p class="note">It shows you where every block goes. It is a visual guide only and never places blocks for you.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer class="band alt">
+  <div class="wrap">
+    <span>Source on <a href="https://github.com/nouniazencott-wq/donutclient">GitHub</a> · MIT licence · Not affiliated with Mojang or DonutSMP.</span>
+    <span class="hash">SHA-256 372e9a2007b4d4a111199edc5a5855317cb502274f7c532a6dbd372ad25881e0</span>
+  </div>
+</footer>
+
+<script>
+{
+  const mods = [
+    ["Click GUI", "Right Shift", "Menu to switch modules on and off"],
+    ["FPS · Ping · CPS · Clock", "", "Info column in the top-left corner"],
+    ["Coordinates", "", "XYZ position and facing"],
+    ["Potions", "", "Active effects with level and time left"],
+    ["Armor", "", "Armor and held item with durability"],
+    ["Keystrokes", "K", "WASD and mouse overlay"],
+    ["Toggle Sprint", "", "Sprint without holding the key"],
+    ["Zoom", "C (hold)", "Smooth camera zoom"],
+    ["Fullbright", "G", "See in caves and at night"],
+    ["Schematic", "B", "Build guide for schematics"]
+  ];
+  document.getElementById("mods").innerHTML = mods.map(([n, k, d]) =>
+    `<tr><td>${n}</td><td>${k ? `<kbd>${k}</kbd>` : "–"}</td><td class="d">${d}</td></tr>`).join("");
+
+  const legend = [
+    ["#3fa9f5", "Blue ghost: block still missing"],
+    ["#ff4040", "Red: wrong block, or should be air"],
+    ["#ffc832", "Yellow: right block, wrong direction"],
+    ["#40ff80", "Green: the next block to place"]
+  ];
+  document.getElementById("legend").innerHTML = legend.map(([c, t]) =>
+    `<li><span class="sw" style="border-color:${c};background:${c}33"></span>${t}</li>`).join("");
+
+  const cmds = [
+    ["/schem load <file>", "place at your feet"],
+    ["/schem move <dx> <dy> <dz>", "nudge it"],
+    ["/schem rotate", "turn 90°"],
+    ["/schem layer <y>", "one layer at a time"],
+    ["/schem materials", "what you still need"]
+  ];
+  const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  document.getElementById("cmds").innerHTML = cmds.map(([c, t]) =>
+    `<li><code>${esc(c)}</code><span>${t}</span></li>`).join("");
+
+  // Pixel donut: a ring of dough, frosting on top, seeded sprinkles.
+  const N = 24, cx = 11.5, cy = 11.5, R = 11.2, r = 4.2;
+  const sprinkle = ["#ffffff", "#7fd6ff", "#ffe066", "#8cf2a6", "#c79bff"];
+  let seed = 7;
+  const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  let px = "";
+  for (let y = 0; y < N; y++) {
+    for (let x = 0; x < N; x++) {
+      const d = Math.hypot(x - cx, y - cy);
+      if (d > R || d < r) continue;
+      const wave = 1.6 * Math.sin(x * 0.9) ;
+      const frost = d < R - 1.6 - (y > cy ? 2.4 + wave * 0.5 : 0) && d > r + 0.9;
+      let c;
+      if (frost) {
+        const shade = (x + y < cx + cy - 6) ? "#ff9cc9" : (x + y > cx + cy + 8 ? "#e2559a" : "#ff6fae");
+        c = rnd() < 0.11 ? sprinkle[Math.floor(rnd() * sprinkle.length)] : shade;
+      } else {
+        c = (x + y > cx + cy + 6) ? "#b9824a" : (x + y < cx + cy - 8 ? "#f4cf9a" : "#e8b77a");
+        if (d > R - 0.9) c = "#8f5d33";
+      }
+      px += `<rect x="${x}" y="${y}" width="1.02" height="1.02" fill="${c}"/>`;
+    }
+  }
+  document.getElementById("donut").innerHTML =
+    `<ellipse cx="12" cy="24.6" rx="8.5" ry="1.1" fill="#00000055"/><g class="bob">${px}</g>`;
+}
+</script>
+</body>
+</html>
