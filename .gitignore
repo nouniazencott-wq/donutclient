@@ -1,0 +1,17 @@
+# Gradle / Loom
+.gradle/
+build/
+run/
+
+# IDEs
+.idea/
+.vscode/
+*.iml
+
+# Installer output, and inputs that installer/build.sh regenerates
+dist/
+installer/payload/*
+!installer/payload/README.txt
+installer/winres/icon.ico
+installer/winres/installer.rc
+installer/*.syso

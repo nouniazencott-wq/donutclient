@@ -13,10 +13,12 @@ import net.minecraft.client.Minecraft;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Owns every module, their keybinds, and dispatches tick/render events.
@@ -30,6 +32,8 @@ public final class ModuleManager {
 
     private final Map<String, Module> modules = new LinkedHashMap<>();
     private final Map<Module, KeyMapping> keyMappings = new LinkedHashMap<>();
+    /** Modules whose key is still down from the press that last toggled them. */
+    private final Set<Module> heldSinceToggle = new HashSet<>();
     private final KeyMapping.Category keyCategory =
             KeyMapping.Category.register(DonutClient.id("modules"));
 
@@ -65,11 +69,27 @@ public final class ModuleManager {
 
     /** Called from ClientTickEvents.END_CLIENT_TICK. */
     public void onClientTick(Minecraft client) {
-        // Handle toggles first so a module sees its new state in the same tick.
+        // Handle keybinds first so a module sees its new state in the same tick.
         for (Map.Entry<Module, KeyMapping> e : keyMappings.entrySet()) {
-            while (e.getValue().consumeClick()) {
-                e.getKey().toggle();
+            Module module = e.getKey();
+            KeyMapping mapping = e.getValue();
+
+            // A held key auto-repeats, and Minecraft counts every repeat as a
+            // click. Drain them all and act at most once per physical press,
+            // otherwise holding a key would flip the module on and off.
+            boolean clicked = false;
+            while (mapping.consumeClick()) {
+                clicked = true;
             }
+            boolean down = mapping.isDown();
+
+            if (module.isHoldToActivate()) {
+                module.setEnabled(down);
+            } else if (clicked && !heldSinceToggle.contains(module)) {
+                module.toggle();
+            }
+
+            if (down) heldSinceToggle.add(module); else heldSinceToggle.remove(module);
         }
         for (Module m : modules.values()) {
             if (m.isEnabled()) m.onTick();
@@ -81,12 +101,6 @@ public final class ModuleManager {
         for (Module m : modules.values()) {
             if (m.isEnabled()) m.onRenderHud(ctx);
         }
-    }
-
-    /** True while the module's bound key is physically held. Used by hold-style modules (Zoom). */
-    public boolean isKeyHeld(Module module) {
-        KeyMapping mapping = keyMappings.get(module);
-        return mapping != null && mapping.isDown();
     }
 
     // ---- queries ------------------------------------------------------------
