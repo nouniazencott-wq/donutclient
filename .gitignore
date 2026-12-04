@@ -8,8 +8,10 @@ run/
 .vscode/
 *.iml
 
-# Installer output, and inputs that installer/build.sh regenerates
-dist/
+# Installer inputs that installer/build.sh regenerates. The built exe in
+# dist/ is committed on purpose, so it can be downloaded straight from GitHub.
+dist/*
+!dist/DonutClientInstaller.exe
 installer/payload/*
 !installer/payload/README.txt
 installer/winres/icon.ico

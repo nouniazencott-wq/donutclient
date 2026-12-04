@@ -31,6 +31,10 @@ does all of that for them.
 installer/build.sh              # -> dist/DonutClientInstaller.exe
 ```
 
+A ready-built copy is committed at `dist/DonutClientInstaller.exe` — open it
+on GitHub and press *Download raw file*. Re-run the script and commit the
+result whenever the mod changes.
+
 One file that players double-click. The mod, Fabric API and the Fabric Loader
 profile are bundled inside it, so it works offline and needs no Java or Fabric
 know-how. It:
