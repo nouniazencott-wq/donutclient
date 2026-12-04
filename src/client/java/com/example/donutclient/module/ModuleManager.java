@@ -5,6 +5,7 @@ import com.example.donutclient.hud.HudContext;
 import com.example.donutclient.modules.CoordinatesModule;
 import com.example.donutclient.modules.FpsModule;
 import com.example.donutclient.modules.KeystrokesModule;
+import com.example.donutclient.modules.SchematicModule;
 import com.example.donutclient.modules.ZoomModule;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
@@ -41,6 +42,7 @@ public final class ModuleManager {
         register(new CoordinatesModule());
         register(new KeystrokesModule());
         register(new ZoomModule());
+        register(new SchematicModule());
     }
 
     public void register(Module module) {
