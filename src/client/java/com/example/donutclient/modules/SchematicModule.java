@@ -80,7 +80,8 @@ public class SchematicModule extends Module {
         for (Line l : lines) width = Math.max(width, ctx.textWidth(l.text));
         int lh = ctx.font.lineHeight + 1;
         int x = ctx.screenWidth - width - 6;
-        int y = 4;
+        // Drop below vanilla's effect icons, which also live in the top-right.
+        int y = mc.player != null && !mc.player.getActiveEffects().isEmpty() ? 56 : 4;
         ctx.rect(x - 3, y - 3, x + width + 3, y + lines.size() * lh + 2, 0x90000000);
         for (Line l : lines) {
             ctx.text(l.text, x, y, l.color);

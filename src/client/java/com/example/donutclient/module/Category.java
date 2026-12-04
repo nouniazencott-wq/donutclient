@@ -2,6 +2,7 @@ package com.example.donutclient.module;
 
 public enum Category {
     HUD("HUD"),
+    MOVEMENT("Movement"),
     RENDER("Render"),
     BUILD("Build"),
     MISC("Misc");

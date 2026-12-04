@@ -12,6 +12,6 @@ public class FpsModule extends Module {
 
     @Override
     public void onRenderHud(HudContext ctx) {
-        ctx.label(mc.getFps() + " FPS", 4, 4, 0xFFFFFFFF);
+        ctx.infoLine(mc.getFps() + " FPS", 0xFFFFFFFF);
     }
 }

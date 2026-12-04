@@ -2,9 +2,17 @@ package com.example.donutclient.module;
 
 import com.example.donutclient.DonutClient;
 import com.example.donutclient.hud.HudContext;
+import com.example.donutclient.modules.ArmorModule;
+import com.example.donutclient.modules.ClickGuiModule;
+import com.example.donutclient.modules.ClockModule;
 import com.example.donutclient.modules.CoordinatesModule;
+import com.example.donutclient.modules.CpsModule;
 import com.example.donutclient.modules.FpsModule;
+import com.example.donutclient.modules.FullbrightModule;
 import com.example.donutclient.modules.KeystrokesModule;
+import com.example.donutclient.modules.PingModule;
+import com.example.donutclient.modules.PotionsModule;
+import com.example.donutclient.modules.ToggleSprintModule;
 import com.example.donutclient.modules.SchematicModule;
 import com.example.donutclient.modules.ZoomModule;
 import com.mojang.blaze3d.platform.InputConstants;
@@ -38,11 +46,20 @@ public final class ModuleManager {
 
     /** Register the built-in modules. Add new ones here. */
     public void registerDefaults() {
+        // HUD info column order = registration order.
         register(new FpsModule());
+        register(new PingModule());
+        register(new CpsModule());
+        register(new ClockModule());
         register(new CoordinatesModule());
+        register(new PotionsModule());
+        register(new ArmorModule());
         register(new KeystrokesModule());
+        register(new ToggleSprintModule());
         register(new ZoomModule());
+        register(new FullbrightModule());
         register(new SchematicModule());
+        register(new ClickGuiModule());
     }
 
     public void register(Module module) {
@@ -89,6 +106,13 @@ public final class ModuleManager {
     public boolean isKeyHeld(Module module) {
         KeyMapping mapping = keyMappings.get(module);
         return mapping != null && mapping.isDown();
+    }
+
+    /** The key bound to a module as the player sees it ("B", "Right Shift"), or "" if unbound. */
+    public String keyName(Module module) {
+        KeyMapping mapping = keyMappings.get(module);
+        if (mapping == null || mapping.isUnbound()) return "";
+        return mapping.getTranslatedKeyMessage().getString();
     }
 
     // ---- queries ------------------------------------------------------------

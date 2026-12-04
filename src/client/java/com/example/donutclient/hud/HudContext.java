@@ -4,6 +4,7 @@ import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.Font;
+import net.minecraft.world.item.ItemStack;
 
 /**
  * Small facade over Minecraft's HUD drawing API.
@@ -19,6 +20,9 @@ public final class HudContext {
     public final Font font;
     public final int screenWidth;
     public final int screenHeight;
+
+    /** Next free Y in the top-left info column (FPS, coords, ping, …). */
+    private int leftY = 4;
 
     public HudContext(GuiGraphicsExtractor graphics, DeltaTracker delta) {
         this.graphics = graphics;
@@ -46,6 +50,21 @@ public final class HudContext {
         int h = font.lineHeight;
         rect(x - pad, y - pad, x + w + pad, y + h + pad, 0x80000000);
         text(s, x, y, textArgb);
+    }
+
+    /**
+     * Adds a label to the top-left info column. Modules stack in registration
+     * order, so turning one off doesn't leave a gap.
+     */
+    public void infoLine(String s, int textArgb) {
+        label(s, 4, leftY, textArgb);
+        leftY += font.lineHeight + 6;
+    }
+
+    /** Item icon with its count and durability bar, like the hotbar. */
+    public void item(ItemStack stack, int x, int y) {
+        graphics.item(stack, x, y);
+        graphics.itemDecorations(font, stack, x, y);
     }
 
     public int textWidth(String s) {

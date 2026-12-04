@@ -4,5 +4,13 @@
   "key.donutclient.coordinates": "Toggle Coordinates",
   "key.donutclient.keystrokes": "Toggle Keystrokes",
   "key.donutclient.zoom": "Zoom (hold)",
-  "key.donutclient.schematic": "Toggle Schematic Guide"
+  "key.donutclient.schematic": "Toggle Schematic Guide",
+  "key.donutclient.ping": "Toggle Ping",
+  "key.donutclient.cps": "Toggle CPS",
+  "key.donutclient.clock": "Toggle Clock",
+  "key.donutclient.potions": "Toggle Potions",
+  "key.donutclient.armor": "Toggle Armor",
+  "key.donutclient.toggle_sprint": "Toggle Sprint",
+  "key.donutclient.fullbright": "Toggle Fullbright",
+  "key.donutclient.click_gui": "Open Click GUI"
 }

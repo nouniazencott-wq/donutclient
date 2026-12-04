@@ -22,7 +22,6 @@ public class CoordinatesModule extends Module {
         String line = String.format("XYZ: %d / %d / %d  (%s)",
                 pos.getX(), pos.getY(), pos.getZ(), facing.getName());
 
-        // Just under the FPS counter.
-        ctx.label(line, 4, 4 + ctx.font.lineHeight + 6, 0xFFFFFFFF);
+        ctx.infoLine(line, 0xFFFFFFFF);
     }
 }

@@ -4,6 +4,35 @@ A modular client-side Fabric mod for Minecraft **26.2**: toggleable HUD modules,
 per-module keybinds, a zoom, and a **schematic build guide**. Built to be
 extended one module at a time.
 
+## Install (no building needed)
+
+1. Install **Fabric Loader** for Minecraft **26.2** (https://fabricmc.net/use/installer/).
+2. Put these in `.minecraft/mods/`:
+   - `dist/donutclient-0.1.0.jar` from this repo
+   - **Fabric API** for 26.2 (https://modrinth.com/mod/fabric-api)
+3. Start the game with the Fabric profile. Press **Right Shift** in game for the menu.
+
+## Modules
+
+| Module | Category | Default key | What it does |
+|---|---|---|---|
+| Click GUI | Misc | Right Shift | Menu: click to toggle modules, drag panels |
+| FPS | HUD | – | Frames per second |
+| Ping | HUD | – | Your ping (multiplayer only), coloured by quality |
+| CPS | HUD | – | Left / right clicks per second |
+| Clock | HUD | – | Real-world time |
+| Coordinates | HUD | – | XYZ and facing |
+| Potions | HUD | – | Active effects with level and time left |
+| Armor | HUD | – | Armor + held item with durability (red under 20%) |
+| Keystrokes | HUD | K | WASD / mouse overlay |
+| Toggle Sprint | Movement | – | Holds sprint for you (same as vanilla's toggle option) |
+| Zoom | Render | C (hold) | Smooth OptiFine-style zoom |
+| Fullbright | Render | G | See in the dark (visual only) |
+| Schematic | Build | B | Schematic build guide (below) |
+
+All keys can be changed in *Options → Controls → Donut Client Modules*.
+Which modules are on is saved to `config/donutclient.json`.
+
 ## Schematic build guide
 
 Shows you how to build a schematic by hand. It **does not place blocks for you**
@@ -78,7 +107,9 @@ src/client/    everything else
   modules/*.java             the features (FPS, Coordinates, Keystrokes, Zoom, Schematic)
   schematic/                 schematic loader (.litematic/.schem/.nbt), placement + scans, /schem
   hud/HudContext.java        thin facade over Minecraft's HUD drawing API
-  mixin/GameRendererMixin    FOV hook for Zoom (the only vanilla patch)
+  gui/ClickGuiScreen.java    the Right Shift menu
+  mixin/CameraMixin          FOV hook for Zoom (Camera#calculateFov)
+  mixin/LightmapMixin        brightness hook for Fullbright
   config/ClientConfig.java   saves enabled state to config/donutclient.json
 ```
 
@@ -103,8 +134,6 @@ Keybinds show up automatically under *Options → Controls → DonutClient Modul
 
 ## Roadmap ideas
 
-- Click GUI (`Screen` subclass) to toggle modules with the mouse — bind to Right Shift
 - Draggable HUD positions saved in config
-- Armor/potion status HUD, CPS counter, reach display, server ping
-- Fullbright (gamma override), hit-colour/particle tweaks
+- Custom crosshair, hit-colour/particle tweaks
 - Discord Rich Presence, cosmetics (capes via a custom `PlayerRenderer` layer)
