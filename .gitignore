@@ -1,0 +1,17 @@
+# Gradle / Loom caches (contain downloaded Minecraft jars — never commit)
+.gradle/
+build/
+
+# Dev client run directory (worlds, logs, options from ./gradlew runClient)
+run/
+
+# IDEs
+.idea/
+*.iml
+out/
+.vscode/
+bin/
+
+# OS
+.DS_Store
+Thumbs.db
