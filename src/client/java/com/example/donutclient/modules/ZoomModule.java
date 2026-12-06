@@ -33,6 +33,11 @@ public class ZoomModule extends Module {
         }
     }
 
+    @Override
+    public boolean isHoldToUse() {
+        return true;
+    }
+
     /** Called every frame by CameraMixin. */
     public float fovMultiplier() {
         float target = isEnabled() ? TARGET : 1.0f;

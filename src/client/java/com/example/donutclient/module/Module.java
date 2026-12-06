@@ -65,6 +65,13 @@ public abstract class Module {
 
     // ---- metadata --------------------------------------------------------
 
+    /**
+     * True for modules that are only active while their key is held (Zoom).
+     * The menu shows these as "hold <key>" instead of an on/off toggle.
+     */
+    public boolean isHoldToUse() { return false; }
+
+
     public String getName() { return name; }
     public String getDescription() { return description; }
     public Category getCategory() { return category; }

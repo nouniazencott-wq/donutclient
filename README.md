@@ -27,15 +27,23 @@ gradle wrapper --gradle-version 9.4.0        # if you have Gradle installed
 Drop the jar into `.minecraft/mods/` together with Fabric API, launched via the
 Fabric Loader profile for 26.2.
 
+## Using the menu
+
+Press **Right Shift** in game (rebindable under *Options → Controls → Donut
+Client Modules → Open Menu*), or press **Esc** and click **Donut Client** in the
+top-left of the pause menu — handy on touch screens. Click a module to turn it
+on or off. Zoom is hold-to-use, so the menu just shows its key.
+
 ## Project layout
 
 ```
 src/main/      common code (tiny — this mod is client-only)
 src/client/    everything else
-  DonutClientClient.java        entrypoint: wires events → ModuleManager
+  DonutClientClient.java        entrypoint: wires events → ModuleManager, pause-menu button
   module/Module.java         base class: toggle, keybind, onTick, onRenderHud
   module/ModuleManager.java  registry + event dispatch + keybinds
   modules/*.java             the features (FPS, Coordinates, Keystrokes, Zoom)
+  gui/ClickGuiScreen.java    the module menu (Right Shift / pause menu button)
   hud/HudContext.java        thin facade over Minecraft's HUD drawing API
   mixin/CameraMixin          FOV hook for Zoom (the only vanilla patch)
   config/ClientConfig.java   saves enabled state to config/donutclient.json
@@ -48,7 +56,8 @@ src/client/    everything else
 3. Add `register(new MyThingModule());` in `ModuleManager.registerDefaults()`.
 4. Add a `key.donutclient.my_thing` line to `assets/donutclient/lang/en_us.json`.
 
-Keybinds show up automatically under *Options → Controls → DonutClient Modules*.
+Keybinds show up automatically under *Options → Controls → Donut Client Modules*,
+and the module gets a button in the menu automatically.
 
 ## Things to know about modding 26.x
 
@@ -62,7 +71,6 @@ Keybinds show up automatically under *Options → Controls → DonutClient Modul
 
 ## Roadmap ideas
 
-- Click GUI (`Screen` subclass) to toggle modules with the mouse — bind to Right Shift
 - Draggable HUD positions saved in config
 - Armor/potion status HUD, CPS counter, reach display, server ping
 - Fullbright (gamma override), hit-colour/particle tweaks

@@ -1,6 +1,7 @@
 package com.example.donutclient.module;
 
 import com.example.donutclient.DonutClient;
+import com.example.donutclient.gui.ClickGuiScreen;
 import com.example.donutclient.hud.HudContext;
 import com.example.donutclient.modules.CoordinatesModule;
 import com.example.donutclient.modules.FpsModule;
@@ -10,6 +11,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -32,11 +34,20 @@ public final class ModuleManager {
     private final Map<Module, KeyMapping> keyMappings = new LinkedHashMap<>();
     private final KeyMapping.Category keyCategory =
             KeyMapping.Category.register(DonutClient.id("modules"));
+    private KeyMapping menuKey;
 
     private ModuleManager() {}
 
     /** Register the built-in modules. Add new ones here. */
     public void registerDefaults() {
+        // Opens the module menu (ClickGuiScreen). Rebindable in Options > Controls.
+        menuKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+                "key." + DonutClient.MOD_ID + ".menu",
+                InputConstants.Type.KEYSYM,
+                GLFW.GLFW_KEY_RIGHT_SHIFT,
+                keyCategory
+        ));
+
         register(new FpsModule());
         register(new CoordinatesModule());
         register(new KeystrokesModule());
@@ -65,6 +76,14 @@ public final class ModuleManager {
 
     /** Called from ClientTickEvents.END_CLIENT_TICK. */
     public void onClientTick(Minecraft client) {
+        // Key clicks only reach us while no screen is open, so this can't
+        // stack menus on top of chat, inventories, etc.
+        while (menuKey != null && menuKey.consumeClick()) {
+            if (client.gui.screen() == null) {
+                client.gui.setScreen(new ClickGuiScreen(null));
+            }
+        }
+
         // Handle toggles first so a module sees its new state in the same tick.
         for (Map.Entry<Module, KeyMapping> e : keyMappings.entrySet()) {
             while (e.getValue().consumeClick()) {
@@ -90,6 +109,16 @@ public final class ModuleManager {
     }
 
     // ---- queries ------------------------------------------------------------
+
+    /** The key that opens the module menu, or null before registerDefaults(). */
+    public KeyMapping getMenuKey() {
+        return menuKey;
+    }
+
+    /** The keybind registered for a module (null if the module isn't registered). */
+    public KeyMapping getKeyMapping(Module module) {
+        return keyMappings.get(module);
+    }
 
     public Optional<Module> byId(String id) {
         return Optional.ofNullable(modules.get(id));
