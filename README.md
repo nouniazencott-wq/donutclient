@@ -12,10 +12,13 @@ key under *Options → Controls → Donut Client*.
 | World | **Base Finder** | Scores every loaded chunk by its storage, hoppers, spawners, beacons etc. Chunks over *Min Score* are flagged and touching chunks are merged into one base: boxed through walls, announced once in chat (click the message to copy the coordinates), listed on the HUD and logged to `config/donutclient-bases.csv`. Logged bases are reloaded when you rejoin the same server. Trial chambers are skipped. *Donut SMP Only* (on by default) keeps it idle on any other server. |
 | World | Storage ESP | Outlines chests, barrels, shulkers, ender chests and spawners through walls. |
 | World | Player Alert | Chat message when a player enters or leaves render range. |
+| World | Mob Guard | Eases the camera onto hostile mobs within reach and hits them when the attack cooldown is ready. Never targets players or animals. |
+| World | Auto Eat | Eats hotbar food at *Hunger Points* (default 6 = 3 drumsticks), then switches back to your item. |
 | Render | Player ESP | Boxes, tracers and name/health/distance tags for other players. |
 | Render | Fullbright | Client-side night vision. |
 | Render | Zoom | Hold `C` to zoom. |
-| Movement | Auto Sprint, Auto Walk | Hands-free travel. |
+| Movement | Auto Walk | Walks forward and mines blocks in the way. The camera only moves to mine, eases instead of snapping, and returns to where you were looking. Containers are left alone. |
+| Movement | Auto Sprint | Sprints whenever you walk forward. |
 | HUD | FPS, Coordinates, Keystrokes, Module List | On-screen info. |
 
 The base finder only reads what the server sends to your client. Servers that
@@ -36,7 +39,7 @@ public servers ban this kind of mod — use it where it is allowed.
 ./gradlew runClient             # launches a dev client with the mod loaded
 
 # 2. Build a distributable jar
-./gradlew build                 # -> build/libs/donutclient-0.3.0.jar
+./gradlew build                 # -> build/libs/donutclient-0.4.0.jar
 ```
 
 Drop the jar into `.minecraft/mods/` together with Fabric API, launched via the
