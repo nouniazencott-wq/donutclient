@@ -1,0 +1,258 @@
+<title>Donut Client</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one narrow column. The hero is a working copy of the in-game click GUI; everything after it is reference. */
+:root {
+  --bg: #1a1c22;        /* deepslate */
+  --panel: #23262e;
+  --panel-2: #2c303a;
+  --line: #3a3f4b;
+  --fg: #e9e6df;
+  --muted: #a3a7b3;
+  --gold: #ffaa00;      /* the client's accent, Minecraft "gold" */
+  --on-gold: #1a1c22;
+  --esp-red: #ff5a5a;
+  --esp-pink: #ff6bff;
+  --esp-purple: #b56bff;
+  --esp-brown: #c98a52;
+  --esp-cyan: #55e6e6;
+  --esp-grey: #9a9a9a;
+  --on: #58e06a;
+  --off: #ff6b6b;
+  --display: "Pixelify Sans", "Courier New", monospace;
+  --body: "IBM Plex Sans", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, monospace;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --bg: #eceae4; --panel: #f7f6f2; --panel-2: #e2dfd7; --line: #c9c5ba;
+    --fg: #22242b; --muted: #5d6170; --gold: #a86400; --on-gold: #fffaf0;
+    --esp-red: #c62828; --esp-pink: #b019b0; --esp-purple: #7a2fd0; --esp-brown: #8a5524;
+    --esp-cyan: #0b7f86; --esp-grey: #666a70; --on: #1c7c2c; --off: #c62828;
+    color-scheme: light;
+  }
+}
+:root[data-theme="light"] {
+  --bg: #eceae4; --panel: #f7f6f2; --panel-2: #e2dfd7; --line: #c9c5ba;
+  --fg: #22242b; --muted: #5d6170; --gold: #a86400; --on-gold: #fffaf0;
+  --esp-red: #c62828; --esp-pink: #b019b0; --esp-purple: #7a2fd0; --esp-brown: #8a5524;
+  --esp-cyan: #0b7f86; --esp-grey: #666a70; --on: #1c7c2c; --off: #c62828;
+  color-scheme: light;
+}
+
+body { background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 16px; line-height: 1.55; }
+.wrap { max-width: 880px; margin: 0 auto; padding-block: 28px 56px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 44px; }
+h1, h2, h3 { font-family: var(--display); font-weight: 700; margin: 0; text-wrap: balance; line-height: 1.1; }
+h1 { font-size: clamp(2.4rem, 8vw, 3.8rem); color: var(--gold); letter-spacing: .01em; }
+h2 { font-size: 1.6rem; }
+p { margin: 0; max-width: 65ch; }
+a { color: var(--gold); }
+a:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+section { display: flex; flex-direction: column; gap: 16px; }
+.muted { color: var(--muted); }
+code, .mono { font-family: var(--mono); font-size: .9em; }
+
+header { display: flex; flex-direction: column; gap: 12px; }
+.meta { display: flex; flex-wrap: wrap; gap: 8px; font-family: var(--mono); font-size: .8rem; }
+.meta span { border: 1px solid var(--line); padding: 2px 8px; color: var(--muted); }
+.lede { font-size: 1.1rem; }
+
+/* click GUI replica */
+.gui { background: var(--panel); border: 1px solid var(--line); padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+.gui-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; align-items: start; }
+.col { min-width: 0; display: flex; flex-direction: column; }
+.col-head { font-family: var(--display); text-align: center; padding: 5px; background: var(--panel-2); border-bottom: 2px solid var(--gold); }
+.row { display: flex; align-items: stretch; background: var(--bg); border-left: 3px solid transparent; }
+.row.on { border-left-color: var(--gold); }
+.row button { font: inherit; font-family: var(--display); background: none; border: 0; color: var(--muted); cursor: pointer; padding: 6px 8px; text-align: left; }
+.row .name { flex: 1; min-width: 0; }
+.row.on .name { color: var(--gold); }
+.row button:hover { background: var(--panel-2); }
+.settings { background: var(--panel-2); padding: 6px 10px; display: flex; flex-direction: column; gap: 6px; font-size: .85rem; }
+.set { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.set button { font: inherit; font-family: var(--mono); background: none; border: 0; cursor: pointer; padding: 0 2px; }
+.set .v-on { color: var(--on); } .set .v-off { color: var(--off); }
+.set input[type=range] { width: 70px; accent-color: var(--gold); }
+.set output { font-family: var(--mono); min-width: 3ch; text-align: right; font-variant-numeric: tabular-nums; }
+.gui-hint { font-size: .85rem; color: var(--muted); text-align: center; min-height: 1.4em; }
+
+/* tables */
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: .95rem; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--mono); font-weight: 500; font-size: .75rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+td.num { font-family: var(--mono); font-variant-numeric: tabular-nums; text-align: right; }
+th.num { text-align: right; }
+.key { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px 16px; }
+.key div { display: flex; align-items: center; gap: 10px; }
+.swatch { width: 18px; height: 18px; border: 2px solid var(--c); background: color-mix(in srgb, var(--c) 22%, transparent); flex: none; }
+ol { margin: 0; padding-left: 1.4em; display: flex; flex-direction: column; gap: 6px; max-width: 65ch; }
+.note { border: 1px solid var(--line); background: var(--panel); padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; }
+.note strong { font-family: var(--display); color: var(--gold); font-size: 1.1rem; }
+footer { color: var(--muted); font-size: .85rem; }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Donut Client</h1>
+    <div class="meta"><span>v0.4.0</span><span>Minecraft 26.2</span><span>Fabric</span><span>Java 25</span><span>client-side</span></div>
+    <p class="lede">A Fabric utility mod with a base finder, through-wall ESP, hands-free travel and a click menu. Press <code>Right Shift</code> in game to open it.</p>
+  </header>
+
+  <section aria-labelledby="gui-h">
+    <h2 id="gui-h">The menu</h2>
+    <p class="muted">This is a working copy of the in-game menu. Click a module to switch it on or off, and use + to open its settings.</p>
+    <div class="gui">
+      <div class="gui-cols" id="gui"></div>
+      <div class="gui-hint" id="hint">Hover or tap a module to see what it does.</div>
+    </div>
+  </section>
+
+  <section aria-labelledby="bf-h">
+    <h2 id="bf-h">How the base finder scores a chunk</h2>
+    <p>Every loaded chunk gets a score from the blocks in it. A chunk at or above <span class="mono">Min Score</span> (default 12) is flagged. Flagged chunks that touch are merged into one base, with one box, one chat alert and one line in <code>config/donutclient-bases.csv</code>.</p>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Block</th><th class="num">Points each</th></tr></thead>
+        <tbody>
+          <tr><td>Beacon</td><td class="num">10</td></tr>
+          <tr><td>Spawner</td><td class="num">6</td></tr>
+          <tr><td>Conduit</td><td class="num">5</td></tr>
+          <tr><td>Shulker box</td><td class="num">4</td></tr>
+          <tr><td>Ender chest, enchanting table</td><td class="num">3</td></tr>
+          <tr><td>Brewing stand, crafter</td><td class="num">2</td></tr>
+          <tr><td>Hopper</td><td class="num">1.5</td></tr>
+          <tr><td>Chest, barrel, furnace, dispenser, dropper, lectern, jukebox</td><td class="num">1</td></tr>
+          <tr><td>Sign, bed, banner, skull</td><td class="num">0.5</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="muted">A dungeon (one spawner, two chests) scores 8 and stays under the line. Chunks with trial chamber blocks are skipped.</p>
+  </section>
+
+  <section aria-labelledby="key-h">
+    <h2 id="key-h">ESP colour key</h2>
+    <div class="key">
+      <div style="--c: var(--gold)"><span class="swatch"></span>Chest, trapped chest</div>
+      <div style="--c: var(--esp-brown)"><span class="swatch"></span>Barrel</div>
+      <div style="--c: var(--esp-pink)"><span class="swatch"></span>Shulker box</div>
+      <div style="--c: var(--esp-purple)"><span class="swatch"></span>Ender chest</div>
+      <div style="--c: var(--esp-red)"><span class="swatch"></span>Spawner, base with 2+ spawners</div>
+      <div style="--c: var(--esp-cyan)"><span class="swatch"></span>Beacon</div>
+      <div style="--c: var(--esp-grey)"><span class="swatch"></span>Hopper, dropper, furnace (with "Other" on)</div>
+    </div>
+    <p class="muted">Players are boxed red within 16 blocks, orange within 48 and green beyond that.</p>
+  </section>
+
+  <section aria-labelledby="in-h">
+    <h2 id="in-h">Install</h2>
+    <ol>
+      <li>Install Fabric Loader for Minecraft 26.2. It needs Java 25.</li>
+      <li>Put <code>donutclient-0.4.0.jar</code> and Fabric API in <code>.minecraft/mods/</code>.</li>
+      <li>Launch the Fabric profile and press <code>Right Shift</code> in a world.</li>
+    </ol>
+    <p>Source and build instructions are on <a href="https://github.com/nouniazencott-wq/donutclient/tree/ccr-2a5bb80d-kamtm2">GitHub</a>. Run <code>./gradlew build</code> and the jar lands in <code>build/libs/</code>.</p>
+  </section>
+
+  <div class="note">
+    <strong>Before you use it</strong>
+    <p>Most public servers ban mods like this, and using it where it is not allowed can get your account banned. The base finder also only sees what the server sends to your game, so servers that hide chests and spawners will show fewer results or none.</p>
+    <p>Auto Walk does not check for drops, lava or water ahead.</p>
+  </div>
+
+  <footer>Donut Client is an independent fan project. It is not made by or connected to any server.</footer>
+</div>
+
+<script>
+const B = (name, v) => ({ name, type: "bool", v });
+const N = (name, v, min, max, step) => ({ name, type: "num", v, min, max, step });
+const GUI = [
+  { cat: "World", mods: [
+    { name: "Base Finder", on: true, desc: "Flags chunks packed with storage, spawners and other player-made blocks.",
+      set: [B("Donut SMP Only", true), N("Min Score", 12, 4, 100, 1), N("Max Y", 320, -64, 320, 8), B("Skip Structures", true), B("Tracers", true), B("Chat Alert", true), B("Sound", true), B("HUD List", true), B("Log To File", true)] },
+    { name: "Storage ESP", on: true, desc: "Shows containers and spawners through walls.",
+      set: [N("Range", 96, 16, 256, 8), B("Chests", true), B("Shulkers", true), B("Spawners", true), B("Other", false)] },
+    { name: "Player Alert", on: false, desc: "Chat alert when a player comes into range.", set: [B("Sound", true), B("Show Leaves", true)] },
+    { name: "Mob Guard", on: false, desc: "Kills hostile mobs that come within reach. Never targets players or animals.", set: [N("Range", 3, 2, 4.5, 0.5), N("Turn Speed", 6, 1, 10, 1)] },
+    { name: "Auto Eat", on: true, desc: "Eats hotbar food when hunger is low (6 points = 3 drumsticks).", set: [N("Hunger Points", 6, 2, 18, 1)] },
+  ]},
+  { cat: "Render", mods: [
+    { name: "Player ESP", on: false, desc: "Shows other players through walls.", set: [B("Boxes", true), B("Tracers", true), B("Names", true)] },
+    { name: "Fullbright", on: true, desc: "See in the dark (client-side night vision).", set: [] },
+    { name: "Zoom", on: false, key: "C", desc: "Hold to zoom the camera in.", set: [] },
+  ]},
+  { cat: "Movement", mods: [
+    { name: "Auto Sprint", on: true, desc: "Always sprint while moving forward.", set: [] },
+    { name: "Auto Walk", on: false, desc: "Walks forward for you and mines blocks in the way.", set: [B("Break Blocks", true), B("Skip Containers", true), N("Turn Speed", 4, 1, 10, 1)] },
+  ]},
+  { cat: "HUD", mods: [
+    { name: "FPS", on: true, desc: "Shows frames per second in the corner.", set: [] },
+    { name: "Coordinates", on: true, desc: "Shows your XYZ position and facing direction.", set: [] },
+    { name: "Keystrokes", on: false, key: "K", desc: "Shows which movement keys and mouse buttons are held.", set: [] },
+    { name: "Module List", on: true, desc: "Lists enabled modules in the top-right corner.", set: [] },
+  ]},
+];
+
+const root = document.getElementById("gui");
+const hint = document.getElementById("hint");
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+let uid = 0;
+
+for (const c of GUI) {
+  const col = el("div", "col");
+  col.append(el("div", "col-head", c.cat));
+  for (const m of c.mods) {
+    const row = el("div", "row" + (m.on ? " on" : ""));
+    const name = el("button", "name", m.name + (m.key ? "  [" + m.key + "]" : ""));
+    name.type = "button";
+    name.setAttribute("aria-pressed", m.on);
+    const show = () => { hint.textContent = m.desc; };
+    name.addEventListener("mouseenter", show);
+    name.addEventListener("focus", show);
+    name.addEventListener("click", () => { m.on = !m.on; row.classList.toggle("on", m.on); name.setAttribute("aria-pressed", m.on); show(); });
+    row.append(name);
+    col.append(row);
+    if (m.set.length) {
+      const panel = el("div", "settings");
+      panel.hidden = true;
+      const more = el("button", null, "+");
+      more.type = "button";
+      more.setAttribute("aria-label", m.name + " settings");
+      more.setAttribute("aria-expanded", "false");
+      more.addEventListener("click", () => { panel.hidden = !panel.hidden; more.textContent = panel.hidden ? "+" : "-"; more.setAttribute("aria-expanded", !panel.hidden); });
+      row.append(more);
+      for (const s of m.set) {
+        const line = el("div", "set");
+        line.append(el("span", null, s.name));
+        if (s.type === "bool") {
+          const b = el("button");
+          b.type = "button";
+          const paint = () => { b.textContent = s.v ? "ON" : "OFF"; b.className = s.v ? "v-on" : "v-off"; };
+          b.setAttribute("aria-label", s.name);
+          b.addEventListener("click", () => { s.v = !s.v; paint(); });
+          paint();
+          line.append(b);
+        } else {
+          const box = el("span");
+          box.style.display = "flex"; box.style.alignItems = "center"; box.style.gap = "6px";
+          const r = el("input");
+          r.type = "range"; r.min = s.min; r.max = s.max; r.step = s.step; r.value = s.v;
+          r.id = "set-" + (uid++);
+          r.setAttribute("aria-label", s.name);
+          const out = el("output", null, String(s.v));
+          r.addEventListener("input", () => { s.v = Number(r.value); out.textContent = r.value; });
+          box.append(r, out);
+          line.append(box);
+        }
+        panel.append(line);
+      }
+      col.append(panel);
+    }
+  }
+  root.append(col);
+}
+</script>
