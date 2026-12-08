@@ -9,7 +9,7 @@ key under *Options → Controls → Donut Client*.
 
 | Category | Module | What it does |
 |---|---|---|
-| World | **Base Finder** | Scores every loaded chunk by its storage, hoppers, spawners, beacons etc. Chunks over *Min Score* are boxed through walls, announced in chat, listed on the HUD and logged to `config/donutclient-bases.csv`. |
+| World | **Base Finder** | Scores every loaded chunk by its storage, hoppers, spawners, beacons etc. Chunks over *Min Score* are flagged and touching chunks are merged into one base: boxed through walls, announced once in chat (click the message to copy the coordinates), listed on the HUD and logged to `config/donutclient-bases.csv`. Logged bases are reloaded when you rejoin the same server. Trial chambers are skipped. *Donut SMP Only* (on by default) keeps it idle on any other server. |
 | World | Storage ESP | Outlines chests, barrels, shulkers, ender chests and spawners through walls. |
 | World | Player Alert | Chat message when a player enters or leaves render range. |
 | Render | Player ESP | Boxes, tracers and name/health/distance tags for other players. |
@@ -36,7 +36,7 @@ public servers ban this kind of mod — use it where it is allowed.
 ./gradlew runClient             # launches a dev client with the mod loaded
 
 # 2. Build a distributable jar
-./gradlew build                 # -> build/libs/donutclient-0.2.0.jar
+./gradlew build                 # -> build/libs/donutclient-0.3.0.jar
 ```
 
 Drop the jar into `.minecraft/mods/` together with Fabric API, launched via the

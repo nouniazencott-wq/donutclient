@@ -17,6 +17,11 @@ public final class BlockEntities {
         return n.equals("chest") || n.equals("trapped_chest") || n.equals("barrel") || n.equals("shulker_box");
     }
 
+    /** Only found in generated structures (trial chambers), never in a player base. */
+    public static boolean isStructureMarker(String n) {
+        return n.equals("trial_spawner") || n.equals("vault");
+    }
+
     public static boolean isSpawner(String n) {
         return n.equals("mob_spawner");
     }
