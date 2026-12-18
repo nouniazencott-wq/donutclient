@@ -45,6 +45,7 @@ public final class Bot {
     private String lastLogged = "";
     private int respawnCooldown;
     private int graceTicks;
+    private Locate.Query monumentQuery;
     private float lastHp = 20;
     private boolean reflexBusy;
     private net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> lastDim;
@@ -188,9 +189,19 @@ public final class Bot {
         act.breakingRequested = false;
 
         if (tick % 20 == 0) inv.dropJunk();
+        // Keep track of the nearest ocean monument so that nothing the bot does takes it in there.
+        if (mc.level.dimension() == net.minecraft.world.level.Level.OVERWORLD) {
+            if (monumentQuery == null && tick % 600 == 5) {
+                monumentQuery = Locate.structure(this, net.minecraft.world.level.levelgen.structure.BuiltinStructures.OCEAN_MONUMENT, 24);
+            } else if (monumentQuery != null && monumentQuery.ready()) {
+                memory.monument = monumentQuery.result();
+                monumentQuery = null;
+            }
+        }
         float hpNow = p.getHealth();
         if (hpNow < lastHp - 0.5f) {
             var src = p.getLastDamageSource();
+            if (src != null && (src.is(net.minecraft.tags.DamageTypeTags.IS_PROJECTILE))) reflex.shotTick = tick;
             dbg(String.format("hurt %.0f -> %.0f at %s doing [%s] reflexBusy=%b by %s", lastHp, hpNow, p.blockPosition().toShortString(),
                     status, reflexBusy, src == null ? "?" : src.type().msgId()));
         }

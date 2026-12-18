@@ -40,6 +40,9 @@ public final class CampTask extends Task {
     private final DropCollector drops;
     /** Where to set up. */
     public BlockPos spot;
+    /** Stay away from this place (e.g. a fortress next door) when moving the hide. */
+    public BlockPos avoid;
+    public int avoidRadius = 44;
     /** Give up on this camp site after this long without a kill (ticks). */
     public int patience = 20 * 150;
 
@@ -104,6 +107,7 @@ public final class CampTask extends Task {
         double bestD = range * range;
         for (Entity e : bot.level().entitiesForRendering()) {
             if (e instanceof LivingEntity le && le.isAlive() && prey.test(e)) {
+                if (avoid != null && e.blockPosition().distSqr(avoid) < (double) avoidRadius * avoidRadius) continue;
                 double d = le.distanceToSqr(bot.player());
                 if (d < bestD) { bestD = d; best = le; }
             }
@@ -114,6 +118,7 @@ public final class CampTask extends Task {
     /** A spot in solid ground directly below where the mob is standing (or hovering), or null. */
     private BlockPos hideUnder(LivingEntity mob) {
         if (mob == null) return null;
+        if (avoid != null && mob.blockPosition().distSqr(avoid) < (double) avoidRadius * avoidRadius) return null;
         var level = bot.level();
         BlockPos p = mob.blockPosition();
         for (int d = 0; d <= 7; d++) {

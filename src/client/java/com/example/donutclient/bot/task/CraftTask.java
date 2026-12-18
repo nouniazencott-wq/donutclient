@@ -41,6 +41,7 @@ public final class CraftTask extends Task {
     private final PickupBlockTask[] pickup = new PickupBlockTask[1];
     public boolean failed;
     private int totalTicks;
+    private int takeTries;
 
     public CraftTask(Bot bot) { super(bot); }
 
@@ -127,7 +128,8 @@ public final class CraftTask extends Task {
         LocalPlayer p = bot.player();
         if (busy()) return false;
         if (++totalTicks > 1500 && !finishing) {
-            bot.dbg("craft task timed out");
+            bot.dbg("craft task timed out at step " + (steps == null ? "plan" : stepIdx + "/" + steps.size()) + " table=" + tablePos
+                    + " menu=" + bot.player().containerMenu.getClass().getSimpleName() + " free=" + bot.inv.freeSlots());
             failed = true;
             finishing = true;
         }
@@ -161,10 +163,21 @@ public final class CraftTask extends Task {
         if (waitingResult) {
             ItemStack res = menu.getSlot(0).getItem();
             if (!res.isEmpty() && step.ing.pred.test(res)) {
+                if (++takeTries > 12) {
+                    // The result will not move (inventory full?): put everything back and give up for now.
+                    bot.dbg("craft: cannot take " + step.ing + ", free slots=" + bot.inv.freeSlots());
+                    for (int i = 1; i <= width * width; i++) {
+                        if (!menu.getSlot(i).getItem().isEmpty()) click(i, 0, ContainerInput.QUICK_MOVE);
+                    }
+                    failed = true;
+                    finishing = true;
+                    return false;
+                }
                 click(0, 0, ContainerInput.QUICK_MOVE);
                 wait = 2;
                 return false;
             }
+            takeTries = 0;
             if (++openWait > 25 || gridEmpty(menu, width)) {
                 // Nothing (more) to take: return leftovers and evaluate.
                 for (int i = 1; i <= width * width; i++) {

@@ -124,7 +124,7 @@ public final class BeatGameTask extends Task {
                 () -> new CraftTask(bot).want(Ing.STONE_PICK, inv.count(Items.STONE_PICKAXE) + 1));
         stage("food for the End", () -> !preEnd() || foodCount() >= 16,
                 () -> new HuntTask(bot, "animals", BeatGameTask::isLivestock, BeatGameTask::isMeat, () -> foodCount() >= 32));
-        stage("blocks for the End", () -> !preEnd() || inv.countThrowaway() >= 200,
+        stage("blocks for the End", () -> !preEnd() || inv.countThrowaway() >= 160,
                 () -> stone(inv.count(Ing.COBBLE.pred) + 160));
         stage("stronghold", () -> !inOverworld() || bot.memory.dragonDead, () -> new StrongholdTask(bot));
         stage("ender dragon", () -> bot.level().dimension() != Level.END, () -> new EndTask(bot));
@@ -313,7 +313,8 @@ public final class BeatGameTask extends Task {
             bot.nav.reset();
             BlockPos f = bot.feet();
             double ang = (bot.tick % 628) / 100.0;
-            unstick = Goal.xz(f.getX() + (int) (Math.cos(ang) * 24), f.getZ() + (int) (Math.sin(ang) * 24), 3);
+            // (Only in the Overworld: wandering about at random elsewhere is how to get shot.)
+            if (inOverworld()) unstick = Goal.xz(f.getX() + (int) (Math.cos(ang) * 24), f.getZ() + (int) (Math.sin(ang) * 24), 3);
             unstickTicks = 0;
             stallSince = bot.tick;
             return false;

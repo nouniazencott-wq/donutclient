@@ -27,6 +27,8 @@ public final class Reflex {
     public boolean topUp;
     /** Set every tick by a task that wants the shield kept up (the reflex lowers it otherwise). */
     public boolean holdShield;
+    /** When the bot was last hit by something shot at it. */
+    public long shotTick = -1000;
     /** Set every tick by a task when stopping to eat would be fatal. */
     public boolean noEat;
     /** A task's own life-saving move; it gets to act before fighting or eating. Returns true if it acted. */
@@ -34,7 +36,7 @@ public final class Reflex {
     /** What the reflex layer did last tick (for the log). */
     public String last = "";
     /** Hostiles inside this range (with line of sight) are fought before anything else. */
-    public double guardRange = 4.5;
+    public double guardRange = 5.5;
     private int engagedId = -1, engagedTicks, ignoredId = -1, ignoreTicks;
 
     /** True if walking one step toward the entity keeps the bot on solid ground. */
@@ -79,6 +81,8 @@ public final class Reflex {
     private net.minecraft.core.BlockPos shelterAt;
     private int shelterTicks, shelterCooldown;
     private boolean shelterNight;
+    private net.minecraft.core.BlockPos lastGap;
+    private int gapTries;
     private net.minecraft.core.BlockPos waterLanding;
     private int waterLandingTicks;
 
@@ -105,6 +109,16 @@ public final class Reflex {
                     || bot.inv.countThrowaway() < 12 || !bot.inv.menuIsInventory()) return false;
             double limit = overworld ? 9 : 13;
             boolean hurt = p.getHealth() <= limit && (nearestHostile(24) != null || p.isOnFire());
+            // Being shot at in the open (piglins, skeletons, ghasts): get out of sight at once.
+            boolean underFire = bot.tick - shotTick < 30 && (!overworld || p.getArmorValue() < 10) && !sheltered;
+            if (underFire) { hurt = true; shotTick = -1000; }
+            // With something in sword range and a shield on the arm, stand and fight behind the shield:
+            // lowering it to lay blocks is how to get cut down.
+            if (hurt && hasShield()) {
+                LivingEntity close = nearestHostile(4.5);
+                if (close != null && p.hasLineOfSight(close) && !(close instanceof net.minecraft.world.entity.monster.Ghast)
+                        && !(close instanceof net.minecraft.world.entity.monster.Blaze)) hurt = false;
+            }
             if (!hurt && !nightRisk) return false;
             shelterNight = !hurt;
             shelterAt = bot.feet();
@@ -122,7 +136,7 @@ public final class Reflex {
         bot.nav.reset();
         boolean healed = (p.getHealth() >= 17 || (p.getHealth() >= 12 && bot.inv.find(Reflex::isGoodFood) < 0))
                 && !(shelterNight && level.isDarkOutside());
-        if (healed || shelterTicks > 900 || !bot.feet().equals(shelterAt) && shelterTicks > 40) {
+        if ((healed && shelterTicks > 100) || shelterTicks > 900 || !bot.feet().equals(shelterAt) && shelterTicks > 40) {
             shelterAt = null;
             shelterCooldown = 200;
             release();
@@ -292,6 +306,37 @@ public final class Reflex {
         if (holdShield && eatTicks == 0) raiseShield();
         else if (useHeld && eatTicks == 0) release();
         holdShield = false;
+
+        // Lava creeping up on the bot (it flows; plans do not): wall it off, one block per gap.
+        if (bot.tick % 2 == 0 && bot.inv.countThrowaway() > 0 && bot.inv.menuIsInventory()) {
+            net.minecraft.core.BlockPos f = bot.feet();
+            net.minecraft.core.BlockPos gap = null;
+            for (net.minecraft.core.Direction d : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+                for (int dy = 0; dy <= 1 && gap == null; dy++) {
+                    net.minecraft.core.BlockPos c = f.above(dy).relative(d);
+                    if (bot.level().getFluidState(c).is(net.minecraft.tags.FluidTags.LAVA)) gap = c;
+                }
+            }
+            if (gap == null && bot.level().getFluidState(f.above(2)).is(net.minecraft.tags.FluidTags.LAVA)) gap = f.above(2);
+            if (gap != null && gap.equals(lastGap) && ++gapTries > 12) {
+                // Cannot plug this one (nothing to build against?): stop trying and let the task move the bot away.
+                if (gapTries > 150) gapTries = 0;
+                gap = null;
+            } else if (gap != null && !gap.equals(lastGap)) {
+                lastGap = gap;
+                gapTries = 0;
+            }
+            if (gap != null) {
+                release();
+                bot.act.stopBreaking();
+                bot.nav.reset();
+                bot.act.fastPlace = true;
+                bot.act.placeBlock(gap);
+                bot.act.fastPlace = false;
+                last = "lava wall";
+                return true;
+            }
+        }
 
         // Running out of breath: surface.
         if (p.isUnderWater() && p.getAirSupply() < 140) {

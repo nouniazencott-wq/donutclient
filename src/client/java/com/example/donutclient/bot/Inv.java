@@ -144,7 +144,7 @@ public final class Inv {
             ItemStack s = get(i);
             if (!s.isEmpty() && !keep(s) && !THROWAWAY.contains(s.getItem())) victim = i;
         }
-        if (victim < 0 && countThrowaway() > 5 * 64) {
+        if (victim < 0 && countThrowaway() > 9 * 64) {
             // Too many building blocks: shed the least useful kind first.
             Item[] order = {Items.NETHERRACK, Items.DIRT, Items.GRANITE, Items.DIORITE, Items.ANDESITE, Items.TUFF,
                     Items.DEEPSLATE, Items.COBBLED_DEEPSLATE, Items.BLACKSTONE, Items.BASALT, Items.COBBLESTONE};
@@ -152,6 +152,19 @@ public final class Inv {
                 if (it == preferBlock) continue;
                 for (int i = 35; i >= 0 && victim < 0; i--) if (get(i).is(it)) victim = i;
                 if (victim >= 0) break;
+            }
+        }
+        if (victim < 0 && freeSlots() < 2) {
+            // Still full of "useful" things: let go of the least useful of those.
+            Item[] spare = {Items.NETHERRACK, Items.DIRT, Items.GRANITE, Items.DIORITE, Items.ANDESITE, Items.BLACKSTONE,
+                    Items.BASALT, Items.TUFF, Items.DEEPSLATE, Items.COBBLED_DEEPSLATE, Items.FLINT, Items.WOODEN_PICKAXE,
+                    Items.COAL, Items.COBBLESTONE};
+            for (Item it : spare) {
+                if (it == preferBlock) continue;
+                int stacks = 0, last = -1;
+                for (int i = 0; i < 36; i++) if (get(i).is(it)) { stacks++; last = i; }
+                boolean block = it != Items.FLINT && it != Items.COAL && it != Items.WOODEN_PICKAXE;
+                if (stacks > (block ? (it == Items.COBBLESTONE ? 3 : 1) : 1)) { victim = last; break; }
             }
         }
         if (victim < 0) return;

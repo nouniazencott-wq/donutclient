@@ -31,6 +31,80 @@ public final class StrongholdTask extends Task {
     private int ticks;
     private int travelFails;
 
+    private Goal deepGoal, landGoal;
+    private int landTries;
+    private int deepFails;
+
+    /**
+     * Strongholds are often under the sea, and the bot will not dig through a sea bed (that floods
+     * the shaft). So first get below ground wherever that is possible nearby, then tunnel across.
+     */
+    private boolean goingDeep() {
+        final int level = Math.min(36, center.getY() + 30);
+        if (bot.feet().getY() <= level + 6 || deepFails > 5) { deepGoal = null; landGoal = null; return false; }
+        bot.setStatus("getting underground to reach the stronghold");
+        // From open water there is nowhere to dig: swim to the nearest dry land first.
+        if (landGoal == null && deepGoal == null && (bot.player().isInWater() || deepFails > 0)) {
+            BlockPos f = bot.feet();
+            BlockPos best = null;
+            double bestD = Double.MAX_VALUE;
+            for (int dx = -120; dx <= 120; dx += 6) {
+                for (int dz = -120; dz <= 120; dz += 6) {
+                    int x = f.getX() + dx, z = f.getZ() + dz;
+                    if (!bot.level().getChunkSource().hasChunk(x >> 4, z >> 4)) continue;
+                    int top = bot.level().getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, x, z) - 1;
+                    BlockPos p = new BlockPos(x, top, z);
+                    if (top < 62 || !bot.level().getFluidState(p).isEmpty() || !bot.level().getBlockState(p).isCollisionShapeFullBlock(bot.level(), p)) continue;
+                    double d = (double) dx * dx + (double) dz * dz;
+                    if (d < bestD) { bestD = d; best = p; }
+                }
+            }
+            if (best != null) { landGoal = Goal.xz(best.getX(), best.getZ(), 1.5); landTries++; }
+        }
+        if (landGoal != null) {
+            Nav.Status st = bot.nav.goTo(landGoal);
+            if (st != Nav.Status.RUNNING) { landGoal = null; if (st == Nav.Status.FAILED || landTries > 4) deepFails++; }
+            return true;
+        }
+        if (deepGoal == null) {
+            deepGoal = new Goal() {
+                public boolean at(int x, int y, int z) { return y <= level; }
+
+                public double h(int x, int y, int z) { return Math.max(0, y - level) * 1.5; }
+
+                public String toString() { return "below y " + level; }
+            };
+        }
+        Nav.Status st = bot.nav.goTo(deepGoal);
+        if (st == Nav.Status.FAILED) {
+            // No way down from here (open water all round?): move off a little and try again.
+            deepFails++;
+            deepGoal = null;
+        } else if (st == Nav.Status.DONE) deepGoal = null;
+        return true;
+    }
+
+    private Locate.Query monumentQuery;
+    private BlockPos monument;
+    private int monumentChecked = -10000;
+
+    /** A waypoint that takes the straight line to the stronghold around the monument, or null if it is clear. */
+    private BlockPos detour(BlockPos from) {
+        if (monument == null) return null;
+        double px = from.getX(), pz = from.getZ(), tx = place.getX(), tz = place.getZ(), mx = monument.getX(), mz = monument.getZ();
+        double vx = tx - px, vz = tz - pz, len2 = vx * vx + vz * vz;
+        if (len2 < 1) return null;
+        double t = ((mx - px) * vx + (mz - pz) * vz) / len2;
+        if (t <= 0 || t >= 1) return null; // behind us, or beyond the stronghold
+        double cx = px + vx * t, cz = pz + vz * t;
+        double off = Math.sqrt((mx - cx) * (mx - cx) + (mz - cz) * (mz - cz));
+        if (off > 120) return null;
+        // Step sideways from the monument, on whichever side the direct line already passes.
+        double nx = cx - mx, nz = cz - mz, nl = Math.sqrt(nx * nx + nz * nz);
+        if (nl < 1) { double l = Math.sqrt(len2); nx = -vz / l; nz = vx / l; nl = 1; }
+        return BlockPos.containing(mx + nx / nl * 170, from.getY(), mz + nz / nl * 170);
+    }
+
     public StrongholdTask(Bot bot) { super(bot); }
 
     @Override
@@ -68,7 +142,21 @@ public final class StrongholdTask extends Task {
                 double dx = f.getX() - place.getX(), dz = f.getZ() - place.getZ();
                 bot.setStatus("travelling to the stronghold (" + (int) Math.sqrt(dx * dx + dz * dz) / 25 * 25 + " blocks)");
                 if (dx * dx + dz * dz < 20 * 20) { state = S.FIND_ROOM; goal = null; return false; }
-                if (goal == null) goal = Goal.xz(place.getX(), place.getZ(), 12);
+                // Ocean monuments on the way mean guardians: find the nearest one now and then, and swing
+                // wide of it instead of swimming through.
+                if (monumentQuery == null && ticks - monumentChecked > 600) {
+                    monumentQuery = Locate.structure(bot, BuiltinStructures.OCEAN_MONUMENT, 40);
+                    monumentChecked = ticks;
+                }
+                if (monumentQuery != null && monumentQuery.ready()) {
+                    BlockPos m = monumentQuery.result();
+                    monumentQuery = null;
+                    if (m == null ? monument != null : !m.equals(monument)) { monument = m; goal = null; }
+                }
+                if (goal == null) {
+                    BlockPos via = detour(f);
+                    goal = via != null ? Goal.xz(via.getX(), via.getZ(), 10) : Goal.xz(place.getX(), place.getZ(), 12);
+                }
                 Nav.Status st = bot.nav.goTo(goal);
                 if (st == Nav.Status.FAILED) {
                     travelFails++;
@@ -102,6 +190,7 @@ public final class StrongholdTask extends Task {
                 if (bot.nav.goTo(goal) != Nav.Status.RUNNING) goal = null;
             }
             case FILL -> {
+                if (goingDeep()) return false;
                 if (bs(center).is(Blocks.END_PORTAL)) { bot.memory.portalFilled = true; state = S.ENTER; goal = null; return false; }
                 if (frame != null && (!bs(frame).is(Blocks.END_PORTAL_FRAME) || bs(frame).getValue(EndPortalFrameBlock.HAS_EYE))) frame = null;
                 if (frame == null) {

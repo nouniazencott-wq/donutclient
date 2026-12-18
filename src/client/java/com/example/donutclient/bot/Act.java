@@ -75,6 +75,22 @@ public final class Act {
         for (Direction d : new Direction[]{Direction.UP, Direction.NORTH, Direction.SOUTH, Direction.EAST, Direction.WEST}) {
             if (level.getFluidState(pos.relative(d)).is(net.minecraft.tags.FluidTags.LAVA)) return true;
         }
+        // In the Nether, also an air pocket on the far side that has lava in or right beside it.
+        if (level.dimension() == net.minecraft.world.level.Level.NETHER) {
+            for (Direction d : Direction.values()) {
+                BlockPos n = pos.relative(d);
+                BlockState ns = level.getBlockState(n);
+                if (!ns.isAir()) continue;
+                for (Direction e : Direction.values()) {
+                    if (level.getFluidState(n.relative(e)).is(net.minecraft.tags.FluidTags.LAVA)) return true;
+                }
+                for (int k = 2; k <= 3; k++) {
+                    BlockPos far = pos.relative(d, k);
+                    if (level.getFluidState(far).is(net.minecraft.tags.FluidTags.LAVA)) return true;
+                    if (!level.getBlockState(far).isAir()) break;
+                }
+            }
+        }
         BlockPos.MutableBlockPos m = pos.mutable();
         for (int i = 0; i < 12; i++) {
             m.move(0, 1, 0);

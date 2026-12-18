@@ -161,6 +161,7 @@ public final class NetherGatherTask extends Task {
             camp = new CampTask(bot, CampTask.Mode.BOX, "endermen", spot,
                     e -> e instanceof EnderMan, s -> s.is(Items.ENDER_PEARL), () -> have() >= want);
             camp.patience = 20 * 240;
+            camp.avoid = fortress;
         }
         state = S.HUNT;
         bot.nav.reset();
@@ -170,6 +171,9 @@ public final class NetherGatherTask extends Task {
     private BlockPos campSpot() {
         var level = bot.level();
         java.util.List<BlockPos> floor = bot.scan.find(st -> st.is(Blocks.WARPED_NYLIUM), 6, 4000);
+        // Fortresses mean wither skeletons and blazes: keep the hunt well clear of any brickwork in sight.
+        java.util.List<BlockPos> bricks = bot.scan.find(st -> st.is(Blocks.NETHER_BRICKS), 5, 1);
+        fortress = bricks.isEmpty() ? null : bricks.get(0);
         BlockPos f = bot.feet();
         BlockPos best = null;
         double bestD = Double.MAX_VALUE;
@@ -177,6 +181,7 @@ public final class NetherGatherTask extends Task {
             BlockPos q = n.above();
             double d = q.distSqr(f) + (campsTried.contains(q) ? 1e9 : 0);
             if (d >= bestD) continue;
+            if (fortress != null && q.distSqr(fortress) < 48 * 48) continue;
             boolean ok = true;
             for (int dx = -2; dx <= 2 && ok; dx++) {
                 for (int dz = -2; dz <= 2 && ok; dz++) {
@@ -201,4 +206,5 @@ public final class NetherGatherTask extends Task {
     }
 
     private final java.util.Set<BlockPos> campsTried = new java.util.HashSet<>();
+    private BlockPos fortress;
 }

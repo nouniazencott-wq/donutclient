@@ -143,6 +143,10 @@ public final class MineTask extends Task {
     }
 
     private boolean unsafe(BlockPos p) {
+        // Nothing worth drowning for: skip anything that would mean working under water.
+        for (int dy = 1; dy <= 3; dy++) {
+            if (!bot.level().getFluidState(p.above(dy)).isEmpty()) return true;
+        }
         for (Direction d : Direction.values()) {
             if (d == Direction.DOWN) continue;
             if (!bot.level().getBlockState(p.relative(d)).getFluidState().isEmpty()) return true;

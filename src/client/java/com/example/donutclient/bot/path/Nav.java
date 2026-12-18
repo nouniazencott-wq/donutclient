@@ -89,7 +89,13 @@ public final class Nav {
             var dim = bot.level().dimension();
             search.openCost = dim == net.minecraft.world.level.Level.NETHER ? 40
                     : dim == net.minecraft.world.level.Level.END ? endOpenCost : 0;
-            search.deepCover = dim == net.minecraft.world.level.Level.END;
+            // Tunnels in both hostile dimensions run a few blocks down, not just under the surface.
+            search.deepCover = dim != net.minecraft.world.level.Level.OVERWORLD;
+            search.strictLava = dim == net.minecraft.world.level.Level.NETHER;
+            if (dim == net.minecraft.world.level.Level.OVERWORLD && bot.memory.monument != null) {
+                search.keepOut = bot.memory.monument;
+                search.keepOutRadius = 90;
+            }
         }
         if (bot.player().isInWater()) bot.input.jump = true; // tread water while thinking
         if (!search.step(12_000_000L)) return Status.RUNNING;

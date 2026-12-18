@@ -96,6 +96,16 @@ public final class FetchFluidTask extends Task {
         if (bot.inv.count(filled) > startCount) { bot.nav.reset(); return true; }
         if (bot.inv.count(Items.BUCKET) == 0) { failed = true; return true; }
         String name = fluid == FluidTags.LAVA ? "lava" : "water";
+        if (fluid == FluidTags.WATER && bot.player().isInWater()) {
+            // Already swimming: just scoop what the bot is floating in.
+            bot.nav.reset();
+            bot.input.jump = true;
+            if (bot.inv.hold(Items.BUCKET)) {
+                bot.player().setXRot(90f);
+                bot.act.useItem();
+            }
+            return false;
+        }
         if (spot != null) {
             BlockState s = bot.level().getBlockState(spot.source);
             if (!s.getFluidState().isSource() || !s.getFluidState().is(fluid)) {

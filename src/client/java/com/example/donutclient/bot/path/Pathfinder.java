@@ -52,6 +52,11 @@ public final class Pathfinder {
     /** Extra cost for every step through open air (makes the bot tunnel instead; used in the Nether). */
     public double openCost;
     public boolean deepCover;
+    /** Nether rules: never bridge out over lava, and treat ledges above it as very expensive. */
+    public boolean strictLava;
+    /** A place to stay out of entirely (ocean monument); ignored if the path starts inside it. */
+    public BlockPos keepOut;
+    public int keepOutRadius;
 
     private final Long2ObjectOpenHashMap<Node> nodes = new Long2ObjectOpenHashMap<>();
     private final PriorityQueue<Node> open = new PriorityQueue<>();
@@ -192,6 +197,7 @@ public final class Pathfinder {
         for (int d = 0; d < 4; d++) {
             if ((fl(x + DX[d], y, z + DZ[d]) & (LAVA | WATER)) != 0) return INF;
         }
+        if (strictLava && opensOntoLava(x, y, z)) return INF;
         double c = breakTicks(x, y, z) + 6;
         if ((up & FALLING) != 0) {
             // Sand/gravel will drop into the gap; make sure it is not the only thing holding lava back.
@@ -221,6 +227,37 @@ public final class Pathfinder {
         return (fl(x, y + 2, z) & LAVA) != 0 || (fl(x, y - 1, z) & LAVA) != 0;
     }
 
+    private static final int[][] SIX = {{1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}, {0, 1, 0}, {0, -1, 0}};
+
+    /**
+     * Breaking this block would open the tunnel into a pocket of air that has lava in or beside it.
+     * Lava already flowing through a cave will happily follow the bot into its tunnel.
+     */
+    private boolean opensOntoLava(int x, int y, int z) {
+        for (int[] d : SIX) {
+            int nx = x + d[0], ny = y + d[1], nz = z + d[2];
+            if ((fl(nx, ny, nz) & PASS) == 0) continue;
+            for (int[] e : SIX) {
+                if ((fl(nx + e[0], ny + e[1], nz + e[2]) & LAVA) != 0) return true;
+            }
+            for (int k = 2; k <= 3; k++) {
+                int f = fl(x + d[0] * k, y + d[1] * k, z + d[2] * k);
+                if ((f & LAVA) != 0) return true;
+                if ((f & PASS) == 0) break;
+            }
+        }
+        return false;
+    }
+
+    private boolean lavaUnder(int x, int y, int z) {
+        for (int d = 1; d <= 12; d++) {
+            int f = fl(x, y - d, z);
+            if ((f & LAVA) != 0) return true;
+            if ((f & PASS) == 0) return false;
+        }
+        return false;
+    }
+
     /** Extra cost for standing where one wrong step (or a shove) ends in lava. */
     private double lavaPenalty(int x, int y, int z) {
         double pen = 0;
@@ -239,7 +276,7 @@ public final class Pathfinder {
                 }
             }
         }
-        return pen;
+        return strictLava ? pen * 5 : pen;
     }
 
     // ---- expansion --------------------------------------------------------------
@@ -248,6 +285,13 @@ public final class Pathfinder {
         if (cost >= INF) return;
         if (y < minY + 1 || y > maxY - 2) return;
         if (lavaNear(x, y, z)) return;
+        if (keepOut != null) {
+            long dx = x - keepOut.getX(), dz = z - keepOut.getZ();
+            if (dx * dx + dz * dz < (long) keepOutRadius * keepOutRadius) {
+                long sx = start.x - keepOut.getX(), sz = start.z - keepOut.getZ();
+                if (sx * sx + sz * sz >= (long) keepOutRadius * keepOutRadius) return;
+            }
+        }
         cost += lavaPenalty(x, y, z);
         if (openCost > 0) {
             if ((fl(x, y, z) & PASS) != 0 && (fl(x, y + 1, z) & PASS) != 0) cost += openCost;
@@ -298,7 +342,9 @@ public final class Pathfinder {
                 } else {
                     // No floor: either drop down or bridge across.
                     boolean dropped = descend(n, nx, y, nz, c0 + c1);
-                    if (!dropped && canPlace && !inWater && (floor & PASS) != 0) {
+                    if (strictLava && lavaUnder(nx, y, nz)) {
+                        // no bridging over lava
+                    } else if (!dropped && canPlace && !inWater && (floor & PASS) != 0) {
                         relax(n, nx, y, nz, WALK + PLACE + c0 + c1);
                     } else if (canPlace && !inWater && (floor & PASS) != 0) {
                         // Bridging stays available as a pricier alternative to dropping.
