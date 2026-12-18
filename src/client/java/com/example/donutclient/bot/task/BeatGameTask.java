@@ -247,6 +247,7 @@ public final class BeatGameTask extends Task {
     private Task ore(String name, java.util.function.Predicate<BlockState> block,
                      java.util.function.Predicate<ItemStack> drop, BooleanSupplier done) {
         MineTask t = new MineTask(bot, name, block, drop, done, true);
+        t.exposedOnly = true;
         t.scanRadius = 8;
         return t;
     }

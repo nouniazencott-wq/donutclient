@@ -124,8 +124,10 @@ public final class MineTask extends Task {
         candidates.removeIf(p -> blacklist.contains(p) || !block.test(bot.level().getBlockState(p)));
         if (candidates.isEmpty() && bot.tick - lastScan > 60) {
             lastScan = bot.tick;
-            candidates = bot.scan.find(s -> block.test(s), scanRadius, 64, minY, maxY);
-            candidates.removeIf(p -> blacklist.contains(p) || unsafe(p) || bot.memory.dangerous(p) || !where.test(p));
+            candidates = bot.scan.find(s -> block.test(s), scanRadius, exposedOnly ? 1500 : 64, minY, maxY);
+            candidates.removeIf(p -> blacklist.contains(p) || unsafe(p) || bot.memory.dangerous(p) || !where.test(p)
+                    || exposedOnly && !exposed(p));
+            if (candidates.size() > 64) candidates = new java.util.ArrayList<>(candidates.subList(0, 64));
         }
         if (candidates.isEmpty()) return null;
         BlockPos f = bot.feet();
@@ -152,6 +154,29 @@ public final class MineTask extends Task {
         return false;
     }
 
+    /**
+     * Only go for blocks a player could have seen: ones with a face open to air or water
+     * (cave walls, cliffs, the sides of the bot's own tunnels), not ones buried in rock.
+     */
+    public boolean exposedOnly;
+    private int legs;
+
+    private boolean exposed(BlockPos p) {
+        var lv = bot.level();
+        for (Direction d : Direction.values()) {
+            BlockPos n = p.relative(d);
+            BlockState s = lv.getBlockState(n);
+            if (!s.isSolidRender()) return true;
+            // A vein counts once any part of it shows.
+            if (block.test(s)) {
+                for (Direction e : Direction.values()) {
+                    if (!lv.getBlockState(n.relative(e)).isSolidRender()) return true;
+                }
+            }
+        }
+        return false;
+    }
+
     private void explore() {
         bot.setStatus("searching for " + what);
         if (exploreGoal == null || ++exploreTicks > 2400) {
@@ -162,6 +187,18 @@ public final class MineTask extends Task {
                 exploreGoal = Goal.xz(far.getX(), far.getZ(), 12);
             } else {
                 if (heading < 0) heading = Math.floorMod(f.getX() * 31 + f.getZ(), 8) * Math.PI / 4;
+                if (exposedOnly && ++legs > 2) {
+                    // Nothing showing on the way: dig a tunnel at ore depth and see what turns up beside it.
+                    final int tx = f.getX() + (int) (Math.cos(heading) * 40), tz = f.getZ() + (int) (Math.sin(heading) * 40);
+                    final int deep = Math.max(minY, Math.min(maxY, 18));
+                    exploreGoal = new Goal() {
+                        public boolean at(int x, int y, int z) { return y <= deep + 2 && Math.abs(x - tx) + Math.abs(z - tz) <= 6; }
+
+                        public double h(int x, int y, int z) { return Math.abs(x - tx) + Math.abs(z - tz) + Math.max(0, y - deep) * 1.5; }
+
+                        public String toString() { return "a tunnel at y " + deep; }
+                    };
+                } else
                 exploreGoal = Goal.xz(f.getX() + (int) (Math.cos(heading) * 96), f.getZ() + (int) (Math.sin(heading) * 96), 8);
             }
         }
