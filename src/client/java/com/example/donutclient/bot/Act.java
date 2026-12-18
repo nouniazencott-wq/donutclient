@@ -164,9 +164,51 @@ public final class Act {
 
     public boolean attackReady() { return p().getAttackStrengthScale(0.5f) >= 0.95f; }
 
-    public void attack(Entity e) {
-        lookAt(e.getBoundingBox().getCenter());
+    /** How far a player can hit (vanilla entity interaction range). */
+    public static final double HIT_REACH = 3.0;
+
+    /**
+     * A point on the entity the crosshair could really rest on: within normal
+     * reach of the eye and with no block in the way. Null if there is none.
+     */
+    public Vec3 hitPoint(Entity e) { return hitPoint(p().getEyePosition(), e); }
+
+    public Vec3 hitPoint(Vec3 eye, Entity e) {
+        var bb = e.getBoundingBox();
+        Vec3 best = null;
+        double bestD = Double.MAX_VALUE;
+        for (int ix = 0; ix <= 4; ix++) for (int iy = 0; iy <= 4; iy++) for (int iz = 0; iz <= 4; iz++) {
+            if (ix > 0 && ix < 4 && iy > 0 && iy < 4 && iz > 0 && iz < 4) continue;
+            Vec3 pt = new Vec3(Mth.lerp(0.04 + 0.23 * ix, bb.minX, bb.maxX), Mth.lerp(0.04 + 0.23 * iy, bb.minY, bb.maxY),
+                    Mth.lerp(0.04 + 0.23 * iz, bb.minZ, bb.maxZ));
+            double d = eye.distanceTo(pt);
+            if (d > HIT_REACH - 0.08 || d >= bestD) continue;
+            // The ray must reach the box before any block.
+            var entry = bb.clip(eye, eye.add(pt.subtract(eye).scale(1.5)));
+            Vec3 end = entry.orElse(pt);
+            if (!bb.contains(eye)) {
+                BlockHitResult hit = mc.level.clip(new net.minecraft.world.level.ClipContext(eye, end,
+                        net.minecraft.world.level.ClipContext.Block.OUTLINE, net.minecraft.world.level.ClipContext.Fluid.NONE, p()));
+                if (hit.getType() != net.minecraft.world.phys.HitResult.Type.MISS) continue;
+            }
+            best = pt;
+            bestD = d;
+        }
+        return best;
+    }
+
+    public boolean canHit(Entity e) { return hitPoint(e) != null; }
+
+    /**
+     * Hits the entity the way a player does: only when it is within normal
+     * reach and actually visible. Returns false (and does nothing) otherwise.
+     */
+    public boolean attack(Entity e) {
+        Vec3 pt = hitPoint(e);
+        if (pt == null) return false;
+        lookAt(pt);
         mc.gameMode.attack(p(), e);
         p().swing(InteractionHand.MAIN_HAND);
+        return true;
     }
 }
