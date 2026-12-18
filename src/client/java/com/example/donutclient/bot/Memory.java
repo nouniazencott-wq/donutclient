@@ -12,6 +12,10 @@ public final class Memory {
     /** Nether-side portal position. */
     public BlockPos netherPortal;
     public BlockPos strongholdPortal;
+    /** Already down at the stronghold's depth (no need to look for a way underground again). */
+    public boolean strongholdDeep;
+    /** Eye of ender sightings: {x, z, dirX, dirZ}. */
+    public final List<double[]> eyeLines = new ArrayList<>();
     /** The end portal has been completed (no more eyes needed). */
     public boolean portalFilled;
     public int framesMissing = -1;

@@ -1,7 +1,6 @@
 package com.example.donutclient.bot.task;
 
 import com.example.donutclient.bot.Bot;
-import com.example.donutclient.bot.Locate;
 import com.example.donutclient.bot.path.Goal;
 import com.example.donutclient.bot.path.Nav;
 import net.minecraft.core.BlockPos;
@@ -42,8 +41,7 @@ public final class MineTask extends Task {
     private Goal exploreGoal;
     private double heading = -1;
     /** Optional long-range lookup used when nothing is in sight. */
-    public java.util.function.Supplier<Locate.Query> hint;
-    private Locate.Query hintQuery;
+    public java.util.function.Supplier<BlockPos> hint;
     private int hintUses;
     private int exploreTicks;
     private final DropCollector drops;
@@ -156,22 +154,20 @@ public final class MineTask extends Task {
 
     private void explore() {
         bot.setStatus("searching for " + what);
-        if (hint != null && hintQuery == null) hintQuery = hint.get();
         if (exploreGoal == null || ++exploreTicks > 2400) {
             exploreTicks = 0;
             BlockPos f = bot.feet();
-            BlockPos far = hintQuery != null && hintQuery.ready() ? hintQuery.result() : null;
+            BlockPos far = hint != null ? hint.get() : null;
             if (far != null && far.distSqr(f) > 30 * 30 && hintUses++ < 6) {
                 exploreGoal = Goal.xz(far.getX(), far.getZ(), 12);
             } else {
-                if (hintQuery != null && !hintQuery.ready()) return; // wait for the lookup
                 if (heading < 0) heading = Math.floorMod(f.getX() * 31 + f.getZ(), 8) * Math.PI / 4;
                 exploreGoal = Goal.xz(f.getX() + (int) (Math.cos(heading) * 96), f.getZ() + (int) (Math.sin(heading) * 96), 8);
             }
         }
         Nav.Status st = bot.nav.goTo(exploreGoal);
         if (st == Nav.Status.FAILED) heading += Math.PI / 2 + 0.4;
-        if (st != Nav.Status.RUNNING) { exploreGoal = null; hintQuery = null; }
+        if (st != Nav.Status.RUNNING) exploreGoal = null;
         if (bot.tick - lastScan > 100) candidates.clear();
     }
 }

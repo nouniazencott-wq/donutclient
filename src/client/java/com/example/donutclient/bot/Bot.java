@@ -45,7 +45,6 @@ public final class Bot {
     private String lastLogged = "";
     private int respawnCooldown;
     private int graceTicks;
-    private Locate.Query monumentQuery;
     private float lastHp = 20;
     private boolean reflexBusy;
     private net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> lastDim;
@@ -59,6 +58,40 @@ public final class Bot {
     public String status() { return status; }
 
     public LocalPlayer player() { return mc.player; }
+
+    /** Ocean monuments are visible from far off (sea lanterns, dark prismarine): note where one stands. */
+    private void lookForMonument() {
+        var found = scan.find(s -> s.is(net.minecraft.world.level.block.Blocks.SEA_LANTERN)
+                || s.is(net.minecraft.world.level.block.Blocks.DARK_PRISMARINE), 10, 4000, 36, 64);
+        if (found.size() < 6) return;
+        int minX = Integer.MAX_VALUE, maxX = Integer.MIN_VALUE, minZ = Integer.MAX_VALUE, maxZ = Integer.MIN_VALUE;
+        for (BlockPos b : found) {
+            minX = Math.min(minX, b.getX()); maxX = Math.max(maxX, b.getX());
+            minZ = Math.min(minZ, b.getZ()); maxZ = Math.max(maxZ, b.getZ());
+        }
+        BlockPos m = new BlockPos((minX + maxX) / 2, 50, (minZ + maxZ) / 2);
+        if (memory.monument == null || memory.monument.distSqr(m) > 24 * 24) {
+            memory.monument = m;
+            dbg("ocean monument seen around " + m.toShortString());
+        }
+    }
+
+    /** The nearest place in view (loaded chunks) whose biome matches, or null. */
+    public BlockPos seenBiome(java.util.function.Predicate<net.minecraft.core.Holder<net.minecraft.world.level.biome.Biome>> test) {
+        BlockPos f = feet();
+        BlockPos best = null;
+        double bestD = Double.MAX_VALUE;
+        for (int dx = -192; dx <= 192; dx += 16) {
+            for (int dz = -192; dz <= 192; dz += 16) {
+                int x = f.getX() + dx, z = f.getZ() + dz;
+                if (!mc.level.getChunkSource().hasChunk(x >> 4, z >> 4)) continue;
+                double d = (double) dx * dx + (double) dz * dz;
+                if (d >= bestD) continue;
+                if (test.test(mc.level.getBiome(new BlockPos(x, 70, z)))) { bestD = d; best = new BlockPos(x, 70, z); }
+            }
+        }
+        return best;
+    }
 
     public ClientLevel level() { return mc.level; }
 
@@ -191,12 +224,7 @@ public final class Bot {
         if (tick % 20 == 0) inv.dropJunk();
         // Keep track of the nearest ocean monument so that nothing the bot does takes it in there.
         if (mc.level.dimension() == net.minecraft.world.level.Level.OVERWORLD) {
-            if (monumentQuery == null && tick % 600 == 5) {
-                monumentQuery = Locate.structure(this, net.minecraft.world.level.levelgen.structure.BuiltinStructures.OCEAN_MONUMENT, 24);
-            } else if (monumentQuery != null && monumentQuery.ready()) {
-                memory.monument = monumentQuery.result();
-                monumentQuery = null;
-            }
+            if (tick % 200 == 5) lookForMonument();
         }
         float hpNow = p.getHealth();
         if (hpNow < lastHp - 0.5f) {

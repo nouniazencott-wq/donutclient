@@ -335,7 +335,9 @@ public final class Pathfinder {
                 if ((floor & STAND) != 0) {
                     double base = (c0 + c1 > 0) ? WALK : SPRINT;
                     if ((destFeet & WATER) != 0) base = SWIM;
-                    relax(n, nx, y, nz, base + c0 + c1);
+                    // Walking along the bottom under water uses up breath fast.
+                    int over = (destFeet & WATER) != 0 ? waterOver(nx, y, nz) : 0;
+                    if (over <= 5) relax(n, nx, y, nz, base + c0 + c1 + (over > 0 ? 12 + 4 * over : 0));
                 } else if ((destFeet & WATER) != 0) {
                     // Surface swimming only.
                     if ((fl(nx, y + 1, nz) & WATER) == 0) relax(n, nx, y, nz, SWIM + c0 + c1);
@@ -388,7 +390,7 @@ public final class Pathfinder {
         if (inWater) {
             // Diving costs breath: make it expensive so paths stay near the surface.
             if ((fl(x, y + 1, z) & WATER) != 0) relax(n, x, y + 1, z, 5);
-            if ((fl(x, y - 1, z) & WATER) != 0) relax(n, x, y - 1, z, 40);
+            if ((fl(x, y - 1, z) & WATER) != 0 && waterOver(x, y - 1, z) <= 5) relax(n, x, y - 1, z, 40);
         } else {
             // Pillar up.
             if (canPlace) {
@@ -416,6 +418,13 @@ public final class Pathfinder {
 
     private boolean open2(int x, int y, int z) {
         return (fl(x, y, z) & PASS) != 0 && (fl(x, y + 1, z) & PASS) != 0;
+    }
+
+    /** How many blocks of water stand over the head of someone with their feet here (capped at 8). */
+    private int waterOver(int x, int y, int z) {
+        int c = 0;
+        while (c < 8 && (fl(x, y + 1 + c, z) & WATER) != 0) c++;
+        return c;
     }
 
     /** Walk off an edge into column (nx,nz) and fall. */

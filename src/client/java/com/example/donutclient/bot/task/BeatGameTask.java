@@ -2,7 +2,6 @@ package com.example.donutclient.bot.task;
 
 import com.example.donutclient.bot.Bot;
 import com.example.donutclient.bot.Ing;
-import com.example.donutclient.bot.Locate;
 import com.example.donutclient.bot.Reflex;
 import com.example.donutclient.bot.path.Goal;
 import com.example.donutclient.bot.path.Nav;
@@ -34,6 +33,8 @@ public final class BeatGameTask extends Task {
             Ing.CHESTPLATE, Ing.LEGGINGS, Ing.HELMET, Ing.BOOTS};
 
     private static final int EYES_NEEDED = 12;
+    /** Eyes to make: twelve for the frame at worst, the rest are thrown to find the stronghold. */
+    private static final int EYES_WANTED = 16;
 
     private final List<Stage> stages = new ArrayList<>();
     private Stage current;
@@ -101,10 +102,10 @@ public final class BeatGameTask extends Task {
                     return new MineTask(bot, "stems", st -> st.is(BlockTags.LOGS), st -> st.is(ItemTags.LOGS),
                             () -> inv.count(ItemTags.LOGS) >= target, false);
                 });
-        stage("blaze rods", () -> !inNether() || powderPossible() >= EYES_NEEDED,
-                () -> new NetherGatherTask(bot, NetherGatherTask.Kind.BLAZE_RODS, 7));
-        stage("ender pearls", () -> !inNether() || inv.count(Items.ENDER_PEARL) + inv.count(Items.ENDER_EYE) >= EYES_NEEDED,
-                () -> new NetherGatherTask(bot, NetherGatherTask.Kind.PEARLS, 13 - inv.count(Items.ENDER_EYE)));
+        stage("blaze rods", () -> !inNether() || powderPossible() >= EYES_WANTED,
+                () -> new NetherGatherTask(bot, NetherGatherTask.Kind.BLAZE_RODS, 8));
+        stage("ender pearls", () -> !inNether() || inv.count(Items.ENDER_PEARL) + inv.count(Items.ENDER_EYE) >= EYES_WANTED,
+                () -> new NetherGatherTask(bot, NetherGatherTask.Kind.PEARLS, EYES_WANTED - inv.count(Items.ENDER_EYE)));
         stage("leave the nether", () -> !inNether(), () -> new NetherReturnTask(bot));
         stage("craft eyes of ender", () -> !inOverworld() || bot.memory.portalFilled
                         || !new CraftTask(bot).want(Ing.EYE, inv.count(Items.ENDER_EYE) + 1).feasible(),
@@ -227,8 +228,8 @@ public final class BeatGameTask extends Task {
                 () -> bot.inv.count(ItemTags.LOGS) >= target, false);
         t.minY = 50;
         t.where = this::isTreeLog; // real trees, not mineshaft or outpost timber
-        t.hint = () -> Locate.biome(bot, b -> b.is(BiomeTags.IS_FOREST) || b.is(BiomeTags.IS_TAIGA)
-                || b.is(BiomeTags.IS_JUNGLE), 3000);
+        t.hint = () -> bot.seenBiome(b -> b.is(BiomeTags.IS_FOREST) || b.is(BiomeTags.IS_TAIGA)
+                || b.is(BiomeTags.IS_JUNGLE));
         return t;
     }
 

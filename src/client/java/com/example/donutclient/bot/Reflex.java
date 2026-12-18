@@ -31,6 +31,8 @@ public final class Reflex {
     public long shotTick = -1000;
     /** Set every tick by a task when stopping to eat would be fatal. */
     public boolean noEat;
+    /** A task is diving on purpose and watches the air itself (reset every tick). */
+    public boolean noSurface;
     /** A task's own life-saving move; it gets to act before fighting or eating. Returns true if it acted. */
     public java.util.function.BooleanSupplier urgent;
     /** What the reflex layer did last tick (for the log). */
@@ -339,7 +341,9 @@ public final class Reflex {
         }
 
         // Running out of breath: surface.
-        if (p.isUnderWater() && p.getAirSupply() < 140) {
+        boolean diving = noSurface;
+        noSurface = false;
+        if (p.isUnderWater() && p.getAirSupply() < 140 && !diving) {
             release();
             bot.act.stopBreaking();
             bot.input.jump = true;
